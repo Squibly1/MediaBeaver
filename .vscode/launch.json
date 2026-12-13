@@ -1,0 +1,26 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend (.NET API)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/MediaBeaver.Server/MediaBeaver.Server.csproj",
+      "launchConfigurationId": "TargetFramework=;http"
+    },
+    {
+      "name": "Frontend (Vite dev server)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "cwd": "${workspaceFolder}/mediabeaver.client"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack (API + React)",
+      "configurations": ["Backend (.NET API)", "Frontend (Vite dev server)"],
+      "stopAll": true
+    }
+  ]
+}
