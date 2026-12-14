@@ -1,0 +1,135 @@
+/* Shared styles for the form components in this folder. */
+
+.section {
+  padding: 24px 28px 28px;
+  background: var(--surface-muted);
+  border-radius: var(--radius);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+
+.sectionTitle {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.sectionDescription {
+  color: var(--text-muted);
+}
+
+.sectionBody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+}
+
+/* Fields span both columns unless marked half-width. */
+.sectionBody > * {
+  grid-column: 1 / -1;
+}
+
+.sectionBody > .half {
+  grid-column: span 1;
+}
+
+@media (max-width: 900px) {
+  .sectionBody > .half {
+    grid-column: 1 / -1;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-weight: 500;
+  color: var(--text-strong);
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.control {
+  width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--text-strong);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition:
+    border-color 0.1s ease,
+    box-shadow 0.1s ease;
+}
+
+.control:hover {
+  border-color: color-mix(in srgb, var(--border), var(--text-muted) 35%);
+}
+
+.control:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.control:user-invalid {
+  border-color: #c0392b;
+}
+
+.mono {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 14px;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 120px;
+  line-height: 1.5;
+}
+
+.number {
+  max-width: 140px;
+}
+
+.checkboxField {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.checkboxText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hint code {
+  padding: 1px 5px;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 12px;
+  color: var(--text-strong);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}

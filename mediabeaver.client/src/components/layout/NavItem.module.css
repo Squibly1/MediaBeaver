@@ -1,0 +1,26 @@
+.link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color 0.1s ease;
+}
+
+.link:hover {
+  background: var(--nav-hover);
+  color: var(--text-strong);
+}
+
+.active,
+.active:hover {
+  background: var(--nav-active);
+  color: var(--text-strong);
+  font-weight: 500;
+}
+
+.icon {
+  flex-shrink: 0;
+}

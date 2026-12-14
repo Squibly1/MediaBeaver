@@ -1,0 +1,44 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: 40px 48px;
+  background: var(--content-bg);
+}
+
+.inner {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .content {
+    padding: 24px 16px;
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: var(--banner-height) 0 0 0;
+    z-index: 9;
+    border: 0;
+    padding: 0;
+    background: var(--backdrop);
+    cursor: pointer;
+  }
+}

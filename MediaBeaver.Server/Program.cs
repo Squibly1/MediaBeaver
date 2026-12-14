@@ -1,6 +1,16 @@
+using System.Text.Json.Serialization;
+using MediaBeaver.Server.Services.Llm;
+using MediaBeaver.Server.Services.Settings;
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    // Enums travel as names ("Medium"), not numbers, so the React app can use readable values
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+// LLM client (provider chosen by the "Llm:Provider" setting)
+builder.Services.AddLlmClient(builder.Configuration);
+// User settings from the Settings page, saved to a JSON file (API key encrypted)
+builder.Services.AddSettingsStore(builder.Configuration);
 // OpenAPI document at /openapi/v1.json (Development only)
 builder.Services.AddOpenApi();
 
@@ -19,7 +29,13 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+// An unknown /api address is a 404, not the React page (which would confuse the client with HTML)
+app.Map("/api/{**path}", () => Results.NotFound());
+
 // Any non-API route falls through to React so client-side routing works
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+// Lets the test project start the app in memory (WebApplicationFactory<Program>)
+public partial class Program;
