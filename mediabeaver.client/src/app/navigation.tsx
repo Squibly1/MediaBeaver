@@ -11,6 +11,8 @@ export interface NavItemConfig {
   label: string
   icon: LucideIcon
   page: ComponentType
+  /** The page fills the whole content area, edge to edge, and handles its own spacing. */
+  fullWidth?: boolean
 }
 
 /**
@@ -20,7 +22,12 @@ export interface NavItemConfig {
 export const navItems: readonly NavItemConfig[] = [
   { path: 'dashboard', label: 'Dashboard', icon: House, page: DashboardPage },
   { path: 'settings', label: 'Settings', icon: Settings, page: SettingsPage },
-  { path: 'discover', label: 'Discover', icon: Microscope, page: DiscoverPage },
+  { path: 'discover', label: 'Discover', icon: Microscope, page: DiscoverPage, fullWidth: true },
 ]
 
 export const defaultPath = navItems[0].path
+
+/** Extra route data the app shell reads for the current page (via react-router's useMatches). */
+export interface RouteHandle {
+  fullWidth?: boolean
+}

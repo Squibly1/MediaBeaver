@@ -15,7 +15,6 @@ export interface PromptSettings {
 }
 
 export interface PathSettings {
-  defaultLibraryFolder: string
   desiredStructure: string
 }
 

@@ -82,14 +82,10 @@ public sealed record PromptSettings
     public string UserPrompt { get; init; } = DefaultUserPrompt;
 }
 
-/// <summary>Where the library is and how organised files are laid out.</summary>
+/// <summary>How organised files are laid out. The library folders are chosen on the Discover page.</summary>
 public sealed record PathSettings
 {
     public const string DefaultStructure = @"{Band}\{Album}({Year})\{TrackNumber}{Title}";
-
-    /// <summary>Root folder of the existing music library, used unless another is chosen.</summary>
-    [Required, StringLength(1000)]
-    public string DefaultLibraryFolder { get; init; } = "";
 
     /// <summary>Folder and file name pattern for organised files.</summary>
     [Required, StringLength(500)]

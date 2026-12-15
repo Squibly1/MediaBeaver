@@ -163,7 +163,6 @@ export const useAllFieldsFilled = () =>
       connection.maxRetries <= MAX_RETRIES_LIMIT &&
       isFilled(prompt.systemPrompt) &&
       isFilled(prompt.userPrompt) &&
-      isFilled(paths.defaultLibraryFolder) &&
       isFilled(paths.desiredStructure)
     )
   })

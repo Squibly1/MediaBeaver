@@ -25,7 +25,7 @@ public sealed class EfSettingsStoreTests : IDisposable
     {
         Connection = new() { Model = "claude-sonnet-5-5", Effort = LlmReasoningEffort.High, MaxRetries = 4 },
         Prompt = new() { GroupFilesByFolder = false, SystemPrompt = "You are a librarian.", UserPrompt = "Identify these." },
-        Paths = new() { DefaultLibraryFolder = @"D:\Music", DesiredStructure = "{Band}\\{Title}" },
+        Paths = new() { DesiredStructure = "{Band}\\{Title}" },
     };
 
     [Fact]

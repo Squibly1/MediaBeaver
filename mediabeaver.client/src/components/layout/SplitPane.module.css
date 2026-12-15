@@ -1,0 +1,141 @@
+/*
+ * Grid: header bars in the top row and one shared scroll area below, with the divider spanning
+ * both rows in the middle column. The scroll area uses a subgrid, so its two bodies sit in the
+ * same columns as the header bars and move with the divider.
+ */
+.split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+}
+
+.split[data-dragging] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* Set --split-edge-padding to line the outer edges up with the rest of the page. */
+.start {
+  grid-column: 1;
+  padding-left: var(--split-edge-padding, 20px);
+}
+
+.end {
+  grid-column: 3;
+  padding-right: var(--split-edge-padding, 20px);
+}
+
+.header {
+  grid-row: 1;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.scroll {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+.body {
+  grid-row: 1;
+  min-width: 0;
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+/* Inner edges, next to the divider. */
+.header.start,
+.body.start {
+  padding-right: 20px;
+}
+
+.header.end,
+.body.end {
+  padding-left: 20px;
+}
+
+/* A wide, invisible grab area with a thin line in its middle that thickens and turns accent on hover. */
+.divider {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  position: relative;
+  width: 11px;
+  margin: 0 -5px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--border);
+  transition:
+    width 0.1s ease,
+    background-color 0.1s ease;
+}
+
+.divider:hover::before,
+.divider:focus-visible::before,
+.split[data-dragging] .divider::before {
+  width: 3px;
+  background: var(--accent);
+}
+
+.divider:focus-visible {
+  outline: none;
+}
+
+/* Narrow screens: stack everything in one column and drop the divider. */
+@media (max-width: 768px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto;
+  }
+
+  .divider {
+    display: none;
+  }
+
+  .start,
+  .end {
+    grid-column: 1;
+  }
+
+  .header.start {
+    grid-row: 1;
+  }
+
+  .header.end {
+    grid-row: 2;
+  }
+
+  .scroll {
+    grid-row: 3;
+    overflow: visible;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .body.start {
+    grid-row: 1;
+  }
+
+  .body.end {
+    grid-row: 2;
+    border-top: 1px solid var(--border);
+  }
+}

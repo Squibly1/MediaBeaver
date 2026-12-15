@@ -8,17 +8,7 @@ export function PathsSection() {
   const update = (changes: Partial<typeof paths>) => updateSection('paths', changes)
 
   return (
-    <FormSection title="Paths" description="Where your music is, and how organised files are laid out.">
-      <TextField
-        label="Default library folder"
-        value={paths.defaultLibraryFolder}
-        onChange={(defaultLibraryFolder) => update({ defaultLibraryFolder })}
-        placeholder="D:\Music"
-        required
-        mono
-        spellCheck={false}
-        hint="The root folder of your existing music library, as seen by the server."
-      />
+    <FormSection title="Paths" description="How organised files are named and laid out.">
       <TextField
         label="Desired structure"
         value={paths.desiredStructure}

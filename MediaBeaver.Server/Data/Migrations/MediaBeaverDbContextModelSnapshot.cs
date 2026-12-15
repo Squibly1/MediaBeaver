@@ -49,11 +49,6 @@ namespace MediaBeaver.Server.Data.Migrations
                         {
                             b1.IsRequired();
 
-                            b1.Property<string>("DefaultLibraryFolder")
-                                .IsRequired()
-                                .HasMaxLength(1000)
-                                .HasColumnType("TEXT");
-
                             b1.Property<string>("DesiredStructure")
                                 .IsRequired()
                                 .HasMaxLength(500)

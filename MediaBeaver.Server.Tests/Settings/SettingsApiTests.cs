@@ -41,7 +41,7 @@ public sealed class SettingsApiTests : IDisposable
     {
         connection = new { model = "claude-haiku-5-5", effort, maxRetries },
         prompt = new { groupFilesByFolder = false, systemPrompt = "You are a librarian.", userPrompt = "Identify these files." },
-        paths = new { defaultLibraryFolder = @"D:\Music", desiredStructure = "{Band}\\{Title}" },
+        paths = new { desiredStructure = "{Band}\\{Title}" },
     };
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class SettingsApiTests : IDisposable
         {
             connection = new { model = "claude-haiku-5-5", effort = "Medium", maxRetries = 2 },
             prompt = new { groupFilesByFolder = true, systemPrompt = "", userPrompt = "File paths: {FilePaths}" },
-            paths = new { defaultLibraryFolder = "", desiredStructure = "{Band}\\{Title}" },
+            paths = new { desiredStructure = "" },
         };
 
         var response = await client.PutAsJsonAsync("/api/settings", new { settings }, Ct);
@@ -162,7 +162,7 @@ public sealed class SettingsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.Contains("SystemPrompt", body);
-        Assert.Contains("DefaultLibraryFolder", body);
+        Assert.Contains("DesiredStructure", body);
     }
 
     [Fact]

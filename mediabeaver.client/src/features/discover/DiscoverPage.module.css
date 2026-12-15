@@ -1,0 +1,54 @@
+/*
+ * A full-width page: the heading keeps the usual page padding, and the panes run edge to edge
+ * below it. Exactly the visible height, so only the panes scroll.
+ */
+.page {
+  --split-edge-padding: var(--content-padding-x);
+
+  display: flex;
+  flex-direction: column;
+  height: calc(100svh - var(--banner-height));
+  min-height: 480px;
+}
+
+.intro {
+  padding: var(--content-padding-y) var(--content-padding-x) 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 36ch;
+  margin: 48px auto;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--accent);
+}
+
+.emptyTitle {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.emptyText {
+  color: var(--text-muted);
+}
+
+/* Narrow screens: the panes stack, so let the page grow and scroll normally. */
+@media (max-width: 768px) {
+  .page {
+    height: auto;
+    min-height: 0;
+  }
+}

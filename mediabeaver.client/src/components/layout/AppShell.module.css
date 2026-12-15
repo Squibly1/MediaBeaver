@@ -11,10 +11,19 @@
 }
 
 .content {
+  /* Also read by full-width pages (e.g. Discover) to line their content up with other pages. */
+  --content-padding-y: 40px;
+  --content-padding-x: 48px;
+
   flex: 1;
   min-width: 0;
-  padding: 40px 48px;
+  padding: var(--content-padding-y) var(--content-padding-x);
   background: var(--content-bg);
+}
+
+/* Full-width pages get the whole area and lay out their own padding. */
+.content.fullWidth {
+  padding: 0;
 }
 
 .inner {
@@ -28,7 +37,10 @@
 
 @media (max-width: 768px) {
   .content {
-    padding: 24px 16px;
+    --content-padding-y: 24px;
+    --content-padding-x: 16px;
+
+    padding: var(--content-padding-y) var(--content-padding-x);
   }
 
   .backdrop {

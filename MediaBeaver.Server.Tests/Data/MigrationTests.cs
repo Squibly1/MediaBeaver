@@ -26,27 +26,50 @@ public sealed class MigrationTests : IDisposable
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
-    [Fact]
-    public async Task RemoveNewLibraryFolder_KeepsTheLibraryFolderAsTheDefault()
-    {
-        await using var db = new MediaBeaverDbContext(
-            new DbContextOptionsBuilder<MediaBeaverDbContext>().UseSqlite(_connectionString).Options);
-        var migrator = db.GetService<IMigrator>();
+    private MediaBeaverDbContext CreateContext() =>
+        new(new DbContextOptionsBuilder<MediaBeaverDbContext>().UseSqlite(_connectionString).Options);
 
-        // A database as it was before this change, with settings saved in it.
-        await migrator.MigrateAsync("InitialCreate", cancellationToken: Ct);
+    /// <summary>A database as it was at the first release, with settings saved in it.</summary>
+    private static async Task CreateOriginalDatabaseAsync(MediaBeaverDbContext db)
+    {
+        await db.GetService<IMigrator>().MigrateAsync("InitialCreate", cancellationToken: Ct);
         await db.Database.ExecuteSqlRawAsync("""
             INSERT INTO Settings (Id, UpdatedAt, Connection_Effort, Connection_MaxRetries, Connection_Model,
                 Paths_DesiredStructure, Paths_LibraryFolder, Paths_NewLibraryFolder,
                 Prompt_GroupFilesByFolder, Prompt_SystemPrompt, Prompt_UserPrompt)
-            VALUES (1, 0, 'Medium', 2, 'claude-haiku-5-5', 'Band', 'D:\Music', 'D:\Sorted', 1, 'sys', 'user')
+            VALUES (1, 0, 'High', 4, 'claude-opus-5-5', 'Band', 'D:\Music', 'D:\Sorted', 0, 'sys', 'user')
             """, Ct);
+    }
 
-        await migrator.MigrateAsync(cancellationToken: Ct);
+    /// <summary>Checked with SQL, not the EF model, so this keeps working as the model changes later.</summary>
+    [Fact]
+    public async Task RemoveNewLibraryFolder_KeepsTheLibraryFolderAsTheDefault()
+    {
+        await using var db = CreateContext();
+        await CreateOriginalDatabaseAsync(db);
+
+        await db.GetService<IMigrator>().MigrateAsync("RemoveNewLibraryFolder", cancellationToken: Ct);
+
+        var folder = await db.Database
+            .SqlQueryRaw<string>("SELECT Paths_DefaultLibraryFolder AS Value FROM Settings")
+            .SingleAsync(Ct);
+        Assert.Equal(@"D:\Music", folder);
+    }
+
+    [Fact]
+    public async Task UpgradingToTheLatestVersion_KeepsTheSavedSettings()
+    {
+        await using var db = CreateContext();
+        await CreateOriginalDatabaseAsync(db);
+
+        await db.Database.MigrateAsync(Ct);
 
         db.ChangeTracker.Clear();
         var row = await db.Settings.SingleAsync(Ct);
-        Assert.Equal(@"D:\Music", row.Paths.DefaultLibraryFolder);
+        Assert.Equal("claude-opus-5-5", row.Connection.Model);
+        Assert.Equal(4, row.Connection.MaxRetries);
+        Assert.False(row.Prompt.GroupFilesByFolder);
         Assert.Equal("sys", row.Prompt.SystemPrompt);
+        Assert.Equal("Band", row.Paths.DesiredStructure);
     }
 }
