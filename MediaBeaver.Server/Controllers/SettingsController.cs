@@ -9,7 +9,7 @@ namespace MediaBeaver.Server.Controllers;
 [Route("api/[controller]")]
 public class SettingsController(ISettingsStore store) : ControllerBase
 {
-    /// <summary>GET api/settings: the current settings. The API key is never returned, only whether one is saved.</summary>
+    /// <summary>GET api/settings: the current settings. The API key isn't included, only whether one is saved.</summary>
     [HttpGet]
     public Task<SettingsSnapshot> Get(CancellationToken cancellationToken) => store.GetAsync(cancellationToken);
 
@@ -17,7 +17,20 @@ public class SettingsController(ISettingsStore store) : ControllerBase
     [HttpPut]
     public Task<SettingsSnapshot> Put(UpdateSettingsRequest request, CancellationToken cancellationToken) =>
         store.SaveAsync(request.Settings!, request.ApiKey, cancellationToken);
+
+    /// <summary>
+    /// GET api/settings/api-key: the saved key, decrypted, for the Show button on the Settings page.
+    /// Only called when the user asks to see it, and never cached. Returns null when no key is saved.
+    /// </summary>
+    [HttpGet("api-key")]
+    public async Task<ApiKeyResponse> GetApiKey(CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return new ApiKeyResponse(await store.GetApiKeyAsync(cancellationToken));
+    }
 }
+
+public sealed record ApiKeyResponse(string? ApiKey);
 
 public sealed record UpdateSettingsRequest
 {

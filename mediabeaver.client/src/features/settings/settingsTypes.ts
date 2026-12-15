@@ -9,14 +9,13 @@ export interface ConnectionSettings {
 }
 
 export interface PromptSettings {
-  sameFolderSameArtist: boolean
-  sameFolderSameAlbum: boolean
-  text: string
+  groupFilesByFolder: boolean
+  systemPrompt: string
+  userPrompt: string
 }
 
 export interface PathSettings {
-  libraryFolder: string
-  newLibraryFolder: string
+  defaultLibraryFolder: string
   desiredStructure: string
 }
 
@@ -30,9 +29,11 @@ export interface UserSettings {
 export interface SettingsSnapshot {
   settings: UserSettings
   hasApiKey: boolean
+  /** The default settings, for resetting fields. */
+  defaults: UserSettings
 }
 
-/** PUT api/settings body. Leave apiKey out to keep the saved key, send "" to remove it. */
+/** PUT api/settings body. Leave apiKey out to keep the saved key, or send a new one. */
 export interface UpdateSettingsRequest {
   settings: UserSettings
   apiKey?: string

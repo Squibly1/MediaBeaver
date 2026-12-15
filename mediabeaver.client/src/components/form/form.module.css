@@ -83,8 +83,61 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
-.control:user-invalid {
-  border-color: #c0392b;
+/* Errors show once the user has edited the field (:user-invalid) or left it (data-touched, set on blur). */
+.control:user-invalid,
+.control[data-touched]:invalid {
+  border-color: var(--error);
+}
+
+.control:user-invalid:focus-visible,
+.control[data-touched]:invalid:focus-visible {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+/* An input with an icon button inside its right edge. */
+.inputWrap {
+  position: relative;
+}
+
+.withAdornment {
+  padding-right: 42px;
+}
+
+.adornment {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    color 0.1s ease,
+    background-color 0.1s ease;
+}
+
+.iconButton:hover {
+  color: var(--accent);
+  background: var(--surface-muted);
+}
+
+.iconButton:focus-visible {
+  outline: none;
+  color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .mono {

@@ -8,36 +8,29 @@ export function PathsSection() {
   const update = (changes: Partial<typeof paths>) => updateSection('paths', changes)
 
   return (
-    <FormSection title="Paths" description="Where your music is, and where the organised copy goes.">
+    <FormSection title="Paths" description="Where your music is, and how organised files are laid out.">
       <TextField
-        label="Library folder"
-        value={paths.libraryFolder}
-        onChange={(libraryFolder) => update({ libraryFolder })}
+        label="Default library folder"
+        value={paths.defaultLibraryFolder}
+        onChange={(defaultLibraryFolder) => update({ defaultLibraryFolder })}
         placeholder="D:\Music"
+        required
         mono
         spellCheck={false}
         hint="The root folder of your existing music library, as seen by the server."
       />
       <TextField
-        label="New library folder"
-        value={paths.newLibraryFolder}
-        onChange={(newLibraryFolder) => update({ newLibraryFolder })}
-        placeholder="D:\Music (organised)"
-        mono
-        spellCheck={false}
-        hint="Where files are moved once they have been organised."
-      />
-      <TextField
         label="Desired structure"
         value={paths.desiredStructure}
         onChange={(desiredStructure) => update({ desiredStructure })}
-        placeholder="{Band}\{Album}({year})\{TrackNumber}{Song}"
+        placeholder="{Band}\{Album}({Year})\{TrackNumber}{Title}"
+        required
         mono
         spellCheck={false}
         hint={
           <>
             Folder and file name pattern. Placeholders: <code>{'{Band}'}</code> <code>{'{Album}'}</code>{' '}
-            <code>{'{year}'}</code> <code>{'{TrackNumber}'}</code> <code>{'{Song}'}</code>. Separate folders with{' '}
+            <code>{'{Year}'}</code> <code>{'{TrackNumber}'}</code> <code>{'{Title}'}</code>. Separate folders with{' '}
             <code>\</code>.
           </>
         }

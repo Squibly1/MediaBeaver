@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MediaBeaver.Server.Data;
 using MediaBeaver.Server.Services.Llm;
 using MediaBeaver.Server.Services.Settings;
 
@@ -9,12 +10,17 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 // LLM client (provider chosen by the "Llm:Provider" setting)
 builder.Services.AddLlmClient(builder.Configuration);
-// User settings from the Settings page, saved to a JSON file (API key encrypted)
+// SQLite database (%LOCALAPPDATA%\MediaBeaver\mediabeaver.db unless "ConnectionStrings:MediaBeaver" is set)
+builder.Services.AddMediaBeaverDatabase(builder.Configuration);
+// User settings from the Settings page, kept in the database (API key encrypted)
 builder.Services.AddSettingsStore(builder.Configuration);
 // OpenAPI document at /openapi/v1.json (Development only)
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// Create or upgrade the database (and import the old settings.json once) before serving requests
+await app.Services.InitializeDatabaseAsync();
 
 if (app.Environment.IsDevelopment())
 {
@@ -35,7 +41,7 @@ app.Map("/api/{**path}", () => Results.NotFound());
 // Any non-API route falls through to React so client-side routing works
 app.MapFallbackToFile("index.html");
 
-app.Run();
+await app.RunAsync();
 
 // Lets the test project start the app in memory (WebApplicationFactory<Program>)
 public partial class Program;

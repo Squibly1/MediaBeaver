@@ -1,8 +1,9 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { FormSection } from '../../../components/form/FormSection'
 import { NumberField } from '../../../components/form/NumberField'
 import { SelectField } from '../../../components/form/SelectField'
 import { TextField } from '../../../components/form/TextField'
-import { Button } from '../../../components/ui/Button'
+import formStyles from '../../../components/form/form.module.css'
 import { effortOptions, MAX_RETRIES_LIMIT, modelOptions } from '../settingsOptions'
 import { useDraftSection, useSettingsStore, useUpdateSection } from '../settingsStore'
 
@@ -44,43 +45,42 @@ export function ConnectionSection() {
   )
 }
 
-/** The key is write-only: the page shows whether one is saved, but never the key itself. */
+/** The saved key isn't loaded with the page. It's fetched from the server only when the user clicks Show. */
 function ApiKeyField() {
   const hasApiKey = useSettingsStore((s) => s.hasApiKey)
   const apiKeyInput = useSettingsStore((s) => s.apiKeyInput)
-  const removeApiKey = useSettingsStore((s) => s.removeApiKey)
   const setApiKeyInput = useSettingsStore((s) => s.setApiKeyInput)
-  const setRemoveApiKey = useSettingsStore((s) => s.setRemoveApiKey)
+  const showKey = useSettingsStore((s) => s.showApiKey)
+  const toggleShowApiKey = useSettingsStore((s) => s.toggleShowApiKey)
 
-  const hint = removeApiKey ? (
-    <>
-      The saved key will be removed when you save.{' '}
-      <Button variant="link" onClick={() => setRemoveApiKey(false)}>
-        Undo
-      </Button>
-    </>
-  ) : hasApiKey ? (
-    <>
-      A key is saved (stored encrypted). Leave blank to keep it.{' '}
-      <Button variant="link" onClick={() => setRemoveApiKey(true)}>
-        Remove saved key
-      </Button>
-    </>
-  ) : (
-    'Create a key at platform.claude.com. It is stored encrypted on the server.'
-  )
+  const hint = hasApiKey
+    ? 'A key is saved (stored encrypted). Leave blank to keep it, or type a new one to replace it.'
+    : 'Create a key at platform.claude.com. It is stored encrypted on the server.'
 
   return (
     <TextField
       label="API key"
-      type="password"
+      type={showKey ? 'text' : 'password'}
       value={apiKeyInput}
       onChange={setApiKeyInput}
-      placeholder={hasApiKey && !removeApiKey ? '••••••••••••  (saved)' : 'sk-ant-...'}
+      placeholder={hasApiKey ? '••••••••••••  (saved)' : 'sk-ant-...'}
+      required={!hasApiKey}
       autoComplete="new-password"
       spellCheck={false}
       hint={hint}
       half
+      endAdornment={
+        <button
+          type="button"
+          className={formStyles.iconButton}
+          onClick={() => void toggleShowApiKey()}
+          aria-label={showKey ? 'Hide API key' : 'Show API key'}
+          aria-pressed={showKey}
+          title={showKey ? 'Hide key' : 'Show key'}
+        >
+          {showKey ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+        </button>
+      }
     />
   )
 }

@@ -12,9 +12,10 @@ interface TextAreaFieldProps extends FieldLayoutProps {
 export function TextAreaField({ label, hint, half, value, onChange, rows = 6, maxLength, required }: TextAreaFieldProps) {
   return (
     <Field label={label} hint={hint} half={half}>
-      {({ id, hintId }) => (
+      {({ id, hintId, touchedProps }) => (
         <textarea
           id={id}
+          {...touchedProps}
           aria-describedby={hintId}
           value={value}
           onChange={(e) => onChange(e.target.value)}

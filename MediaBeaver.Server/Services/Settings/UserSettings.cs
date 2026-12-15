@@ -32,38 +32,66 @@ public sealed record ConnectionSettings
 /// <summary>How files are described to the LLM.</summary>
 public sealed record PromptSettings
 {
-    public const string DefaultText =
+    /// <summary>Placeholder in the user prompt that is replaced with the file paths being identified.</summary>
+    public const string FilePathsPlaceholder = "{FilePaths}";
+
+    public const string DefaultSystemPrompt =
         """
-        You are a music librarian. Identify each audio file from its file name, its folder path and any tags it already has.
-        For each file, give the artist, album, track title, track number and release year.
-        If you are not sure of a value, leave it empty rather than guessing, and give a confidence between 0 and 1.
+        You identify music tracks from file paths. For each path, work out the most likely
+        song and release, and say how sure you are.
+
+        How to read a path:
+        - The file name usually holds the title and/or artist. Folder names may hint at the
+          album, disc, band, or nothing useful (e.g. "favourites").
+        - Ignore formatting noise (underscores, "_-_", file extensions).
+        - Correct obvious misspellings, but treat them as a reason for lower confidence.
+        - Words like "remastered", "live", "demo", "radio edit" may indicate a specific release.
+        - Paths that share a folder, or that clearly belong together, are likely related
+          (same album or artist). Use this to identify the release.
+        - To choose the release, use evidence in this order: words in the path that might indicate a specific release,
+          the path itself and then related paths in the same batch, then default to the original studio album.
+
+        Filling the fields:
+        - Always fill every field with your best guess. A human will review the results,
+          so a plausible guess is more useful than a blank.
+        - Return exactly one entry per input path and copy the path unchanged
+          into "File path". If a path seems to name more than one song, pick the most
+          likely interpretation and lower the confidence.
+
+        Confidence (0–1) reflects how likely ALL filled-in fields are correct:
+        - 0.9+  : title and artist explicit, release unambiguous
+        - 0.6–0.9: song is clear but release details are inferred
+        - 0.3–0.6: plausible guess from partial or garbled information
+        - <0.3  : mostly guesswork
         """;
 
-    /// <summary>Hint to the LLM: files in the same folder are by the same artist.</summary>
-    public bool SameFolderSameArtist { get; init; }
+    public const string DefaultUserPrompt = "File paths: " + FilePathsPlaceholder;
 
-    /// <summary>Hint to the LLM: files in the same folder are from the same album.</summary>
-    public bool SameFolderSameAlbum { get; init; }
+    /// <summary>
+    /// Send files that share a folder together in one request, instead of one request per file.
+    /// Fewer requests means faster and cheaper identification.
+    /// </summary>
+    public bool GroupFilesByFolder { get; init; } = true;
 
-    /// <summary>The instructions sent to the LLM to identify files.</summary>
+    /// <summary>Sets the LLM's role and ground rules; sent as the system prompt.</summary>
     [Required, StringLength(20_000)]
-    public string Text { get; init; } = DefaultText;
+    public string SystemPrompt { get; init; } = DefaultSystemPrompt;
+
+    /// <summary>The message sent to the LLM. <see cref="FilePathsPlaceholder"/> is replaced with the file paths.</summary>
+    [Required, StringLength(20_000)]
+    public string UserPrompt { get; init; } = DefaultUserPrompt;
 }
 
-/// <summary>Where the library is and how the organised copy is laid out.</summary>
+/// <summary>Where the library is and how organised files are laid out.</summary>
 public sealed record PathSettings
 {
-    public const string DefaultStructure = @"{Band}\{Album}({year})\{TrackNumber}{Song}";
+    public const string DefaultStructure = @"{Band}\{Album}({Year})\{TrackNumber}{Title}";
 
-    /// <summary>Root folder of the existing music library.</summary>
-    [StringLength(1000)]
-    public string LibraryFolder { get; init; } = "";
-
-    /// <summary>Folder that organised files are moved into.</summary>
-    [StringLength(1000)]
-    public string NewLibraryFolder { get; init; } = "";
+    /// <summary>Root folder of the existing music library, used unless another is chosen.</summary>
+    [Required, StringLength(1000)]
+    public string DefaultLibraryFolder { get; init; } = "";
 
     /// <summary>Folder and file name pattern for organised files.</summary>
-    [StringLength(500)]
+    [Required, StringLength(500)]
     public string DesiredStructure { get; init; } = DefaultStructure;
 }

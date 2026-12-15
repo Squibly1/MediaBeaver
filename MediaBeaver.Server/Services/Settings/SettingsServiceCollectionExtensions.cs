@@ -4,12 +4,15 @@ namespace MediaBeaver.Server.Services.Settings;
 
 public static class SettingsServiceCollectionExtensions
 {
-    /// <summary>Registers the settings store (a JSON file, path from the "Settings:FilePath" setting).</summary>
+    /// <summary>Registers the settings store, which keeps settings in the database (call AddMediaBeaverDatabase too).</summary>
     public static IServiceCollection AddSettingsStore(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDataProtection().SetApplicationName("MediaBeaver");
-        services.Configure<SettingsStoreOptions>(configuration.GetSection(SettingsStoreOptions.SectionName));
-        services.AddSingleton<ISettingsStore, JsonFileSettingsStore>();
+        services.Configure<LegacySettingsImportOptions>(configuration.GetSection(LegacySettingsImportOptions.SectionName));
+
+        // Scoped, like the DbContext it uses: one per request.
+        services.AddScoped<ISettingsStore, EfSettingsStore>();
+        services.AddScoped<LegacySettingsImporter>();
         return services;
     }
 }

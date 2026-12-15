@@ -18,9 +18,10 @@ export function SelectField<T extends string>({ label, hint, half, value, option
 
   return (
     <Field label={label} hint={hint} half={half}>
-      {({ id, hintId }) => (
+      {({ id, hintId, touchedProps }) => (
         <select
           id={id}
+          {...touchedProps}
           aria-describedby={hintId}
           value={value}
           onChange={(e) => onChange(e.target.value as T)}

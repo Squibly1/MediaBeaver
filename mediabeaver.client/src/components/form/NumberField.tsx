@@ -14,11 +14,12 @@ interface NumberFieldProps extends FieldLayoutProps {
 export function NumberField({ label, hint, half, value, onChange, min, max, step = 1, required }: NumberFieldProps) {
   return (
     <Field label={label} hint={hint} half={half}>
-      {({ id, hintId }) => (
+      {({ id, hintId, touchedProps }) => (
         <input
           type="number"
           inputMode="numeric"
           id={id}
+          {...touchedProps}
           aria-describedby={hintId}
           value={Number.isNaN(value) ? '' : value}
           onChange={(e) => onChange(e.target.valueAsNumber)}

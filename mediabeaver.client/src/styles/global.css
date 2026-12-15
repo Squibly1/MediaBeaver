@@ -10,6 +10,7 @@
   --text-muted: #73726c;
   --text-strong: #141413;
   --accent: #a0673a;
+  --error: #c0392b;
   --nav-hover: #f0eee6;
   --nav-active: #e8e6dc;
   --backdrop: rgb(20 20 19 / 0.35);
@@ -41,6 +42,7 @@
     --text-muted: #9a9890;
     --text-strong: #faf9f5;
     --accent: #d4a373;
+    --error: #ef9a9a;
     --nav-hover: #2a2927;
     --nav-active: #353432;
     --backdrop: rgb(0 0 0 / 0.5);

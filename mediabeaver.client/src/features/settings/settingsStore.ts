@@ -1,10 +1,11 @@
 import { create } from 'zustand'
 import { ApiError } from '../../lib/apiClient'
-import { fetchSettings, saveSettings } from './settingsApi'
+import { fetchApiKey, fetchSettings, saveSettings } from './settingsApi'
+import { MAX_RETRIES_LIMIT } from './settingsOptions'
 import type { UpdateSettingsRequest, UserSettings } from './settingsTypes'
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
-type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+type SaveStatus = 'idle' | 'saving' | 'error'
 type SectionKey = keyof UserSettings
 
 interface SettingsState {
@@ -14,19 +15,22 @@ interface SettingsState {
   saved: UserSettings | null
   /** Settings as currently edited on the page. Kept when you leave the page, so edits aren't lost. */
   draft: UserSettings | null
+  /** The server's default settings, for the Reset links. */
+  defaults: UserSettings | null
   hasApiKey: boolean
-  /** A new API key typed by the user. Empty means "keep the saved key". */
+  /** What's in the API key box. Empty, or the same as revealedApiKey, means "keep the saved key". */
   apiKeyInput: string
-  /** The user asked to remove the saved key on the next save. */
-  removeApiKey: boolean
+  /** Whether the API key box shows its text. */
+  showApiKey: boolean
+  /** The saved key, once fetched for showing. Null until the user first clicks Show. */
+  revealedApiKey: string | null
   saveStatus: SaveStatus
   saveErrors: string[]
 
   load: () => Promise<void>
   updateSection: <K extends SectionKey>(section: K, changes: Partial<UserSettings[K]>) => void
   setApiKeyInput: (value: string) => void
-  setRemoveApiKey: (remove: boolean) => void
-  discardChanges: () => void
+  toggleShowApiKey: () => Promise<void>
   save: () => Promise<void>
 }
 
@@ -44,9 +48,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   loadError: null,
   saved: null,
   draft: null,
+  defaults: null,
   hasApiKey: false,
   apiKeyInput: '',
-  removeApiKey: false,
+  showApiKey: false,
+  revealedApiKey: null,
   saveStatus: 'idle',
   saveErrors: [],
 
@@ -56,8 +62,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
     set({ loadStatus: 'loading', loadError: null })
     try {
-      const { settings, hasApiKey } = await fetchSettings()
-      set({ loadStatus: 'ready', saved: settings, draft: settings, hasApiKey })
+      const { settings, hasApiKey, defaults } = await fetchSettings()
+      set({ loadStatus: 'ready', saved: settings, draft: settings, defaults, hasApiKey })
     } catch (error) {
       set({ loadStatus: 'error', loadError: errorMessages(error)[0] })
     }
@@ -69,25 +75,51 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     set({ draft: { ...draft, [section]: { ...draft[section], ...changes } }, saveStatus: 'idle', saveErrors: [] })
   },
 
-  setApiKeyInput: (value) => set({ apiKeyInput: value, removeApiKey: false, saveStatus: 'idle', saveErrors: [] }),
+  setApiKeyInput: (value) => set({ apiKeyInput: value, saveStatus: 'idle', saveErrors: [] }),
 
-  setRemoveApiKey: (remove) => set({ removeApiKey: remove, apiKeyInput: '', saveStatus: 'idle', saveErrors: [] }),
+  toggleShowApiKey: async () => {
+    const { showApiKey, apiKeyInput, revealedApiKey, hasApiKey } = get()
 
-  discardChanges: () =>
-    set((state) => ({ draft: state.saved, apiKeyInput: '', removeApiKey: false, saveStatus: 'idle', saveErrors: [] })),
+    if (showApiKey) {
+      // Hiding: clear the box again if it only holds the saved key, so the "(saved)" placeholder returns.
+      set({ showApiKey: false, apiKeyInput: apiKeyInput === revealedApiKey ? '' : apiKeyInput })
+      return
+    }
+
+    set({ showApiKey: true })
+    if (apiKeyInput !== '' || !hasApiKey) return
+
+    try {
+      const key = revealedApiKey ?? (await fetchApiKey()).apiKey
+      // Only fill the box if the user hasn't typed or hidden it while the key was loading.
+      if (get().showApiKey && get().apiKeyInput === '') set({ revealedApiKey: key, apiKeyInput: key ?? '' })
+      else set({ revealedApiKey: key })
+    } catch (error) {
+      set({ showApiKey: false, saveStatus: 'error', saveErrors: [`Couldn't show the saved key: ${errorMessages(error)[0]}`] })
+    }
+  },
 
   save: async () => {
-    const { draft, apiKeyInput, removeApiKey } = get()
+    const { draft, apiKeyInput, revealedApiKey } = get()
     if (!draft) return
 
+    const typedKey = apiKeyInput.trim()
+    const isNewKey = typedKey !== '' && typedKey !== revealedApiKey
     const request: UpdateSettingsRequest = { settings: draft }
-    if (removeApiKey) request.apiKey = ''
-    else if (apiKeyInput.trim()) request.apiKey = apiKeyInput.trim()
+    if (isNewKey) request.apiKey = typedKey
 
     set({ saveStatus: 'saving', saveErrors: [] })
     try {
       const { settings, hasApiKey } = await saveSettings(request)
-      set({ saved: settings, draft: settings, hasApiKey, apiKeyInput: '', removeApiKey: false, saveStatus: 'saved' })
+      const savedKey = isNewKey ? typedKey : revealedApiKey
+      set({
+        saved: settings,
+        draft: settings,
+        hasApiKey,
+        revealedApiKey: savedKey,
+        apiKeyInput: get().showApiKey ? (savedKey ?? '') : '',
+        saveStatus: 'idle',
+      })
     } catch (error) {
       set({ saveStatus: 'error', saveErrors: errorMessages(error) })
     }
@@ -100,11 +132,38 @@ export const useDraftSection = <K extends SectionKey>(section: K): UserSettings[
 
 export const useUpdateSection = () => useSettingsStore((state) => state.updateSection)
 
+/** The default values of one section. Only call once settings have loaded. */
+export const useDefaultSection = <K extends SectionKey>(section: K): UserSettings[K] =>
+  useSettingsStore((state) => state.defaults![section])
+
 /** True when the page has edits that haven't been saved. */
 export const useHasUnsavedChanges = () =>
   useSettingsStore(
     (state) =>
-      state.apiKeyInput.trim() !== '' ||
-      state.removeApiKey ||
+      (state.apiKeyInput.trim() !== '' && state.apiKeyInput.trim() !== state.revealedApiKey) ||
       JSON.stringify(state.draft) !== JSON.stringify(state.saved),
   )
+
+const isFilled = (value: string) => value.trim() !== ''
+
+/**
+ * True when every field has a value. The API key counts as filled when a key is already saved
+ * (a blank box means "keep it").
+ */
+export const useAllFieldsFilled = () =>
+  useSettingsStore(({ draft, hasApiKey, apiKeyInput }) => {
+    if (!draft) return false
+    const { connection, prompt, paths } = draft
+    const hasKey = hasApiKey || isFilled(apiKeyInput)
+    return (
+      hasKey &&
+      isFilled(connection.model) &&
+      Number.isInteger(connection.maxRetries) &&
+      connection.maxRetries >= 0 &&
+      connection.maxRetries <= MAX_RETRIES_LIMIT &&
+      isFilled(prompt.systemPrompt) &&
+      isFilled(prompt.userPrompt) &&
+      isFilled(paths.defaultLibraryFolder) &&
+      isFilled(paths.desiredStructure)
+    )
+  })

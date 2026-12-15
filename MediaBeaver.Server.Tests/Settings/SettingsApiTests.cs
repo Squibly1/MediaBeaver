@@ -3,14 +3,21 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using MediaBeaver.Server.Data;
+using MediaBeaver.Server.Services.Settings;
+using MediaBeaver.Server.Tests.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaBeaver.Server.Tests.Settings;
 
-/// <summary>Runs the real app in memory and calls api/settings over HTTP, with the settings file in a temp folder.</summary>
+/// <summary>
+/// Runs the real app in memory and calls api/settings over HTTP, with its own temp database.
+/// The old settings.json path is pointed at a missing file so the real one is never read.
+/// </summary>
 public sealed class SettingsApiTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "mb-settings-api-" + Guid.NewGuid().ToString("N"));
+    private readonly TestDatabase _database = new();
     private readonly WebApplicationFactory<Program> _factory;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -18,21 +25,47 @@ public sealed class SettingsApiTests : IDisposable
     public SettingsApiTests()
     {
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("Settings:FilePath", Path.Combine(_dir, "settings.json")));
+        {
+            builder.UseSetting("ConnectionStrings:MediaBeaver", _database.ConnectionString);
+            builder.UseSetting("Settings:LegacyFilePath", Path.Combine(_database.Folder, "no-such-settings.json"));
+        });
     }
 
     public void Dispose()
     {
         _factory.Dispose();
-        if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+        _database.Dispose();
     }
 
     private static object ValidSettings(int maxRetries = 3, string effort = "High") => new
     {
         connection = new { model = "claude-haiku-5-5", effort, maxRetries },
-        prompt = new { sameFolderSameArtist = true, sameFolderSameAlbum = true, text = "Identify these files." },
-        paths = new { libraryFolder = @"D:\Music", newLibraryFolder = @"D:\Sorted", desiredStructure = "{Band}\\{Song}" },
+        prompt = new { groupFilesByFolder = false, systemPrompt = "You are a librarian.", userPrompt = "Identify these files." },
+        paths = new { defaultLibraryFolder = @"D:\Music", desiredStructure = "{Band}\\{Title}" },
     };
+
+    [Fact]
+    public void App_UsesTheTestDatabase_NotTheRealOne()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MediaBeaverDbContext>();
+
+        Assert.Equal(_database.ConnectionString, db.Database.GetConnectionString());
+    }
+
+    [Fact]
+    public async Task Put_WritesTheSettingsRowToTheDatabase()
+    {
+        var client = _factory.CreateClient();
+
+        (await client.PutAsJsonAsync("/api/settings", new { settings = ValidSettings(maxRetries: 7) }, Ct))
+            .EnsureSuccessStatusCode();
+
+        await using var db = _database.CreateContext();
+        var row = await db.Settings.SingleAsync(Ct);
+        Assert.Equal(7, row.Connection.MaxRetries);
+        Assert.Equal("You are a librarian.", row.Prompt.SystemPrompt);
+    }
 
     [Fact]
     public async Task Get_ReturnsDefaults()
@@ -66,6 +99,43 @@ public sealed class SettingsApiTests : IDisposable
     }
 
     [Fact]
+    public async Task GetApiKey_ReturnsTheSavedKey_Uncached()
+    {
+        var client = _factory.CreateClient();
+
+        var before = await client.GetFromJsonAsync<JsonElement>("/api/settings/api-key", Ct);
+        (await client.PutAsJsonAsync("/api/settings",
+            new { settings = ValidSettings(), apiKey = "sk-ant-top-secret" }, Ct)).EnsureSuccessStatusCode();
+        var response = await client.GetAsync("/api/settings/api-key", Ct);
+        response.EnsureSuccessStatusCode();
+        var after = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("apiKey").ValueKind);
+        Assert.Equal("sk-ant-top-secret", after.GetProperty("apiKey").GetString());
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task GetAndPut_IncludeTheDefaults_EvenAfterSavingCustomPrompts()
+    {
+        var client = _factory.CreateClient();
+
+        var put = await client.PutAsJsonAsync("/api/settings", new { settings = ValidSettings() }, Ct);
+        put.EnsureSuccessStatusCode();
+        var putJson = await put.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var getJson = await client.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+
+        foreach (var json in new[] { putJson, getJson })
+        {
+            var prompt = json.GetProperty("defaults").GetProperty("prompt");
+            Assert.Equal(PromptSettings.DefaultSystemPrompt, prompt.GetProperty("systemPrompt").GetString());
+            Assert.Equal(PromptSettings.DefaultUserPrompt, prompt.GetProperty("userPrompt").GetString());
+            Assert.Equal("You are a librarian.",
+                json.GetProperty("settings").GetProperty("prompt").GetProperty("systemPrompt").GetString());
+        }
+    }
+
+    [Fact]
     public async Task Put_RetriesOutOfRange_Returns400WithFieldError()
     {
         var client = _factory.CreateClient();
@@ -74,6 +144,25 @@ public sealed class SettingsApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("MaxRetries", await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Put_BlankRequiredFields_Returns400()
+    {
+        var client = _factory.CreateClient();
+        var settings = new
+        {
+            connection = new { model = "claude-haiku-5-5", effort = "Medium", maxRetries = 2 },
+            prompt = new { groupFilesByFolder = true, systemPrompt = "", userPrompt = "File paths: {FilePaths}" },
+            paths = new { defaultLibraryFolder = "", desiredStructure = "{Band}\\{Title}" },
+        };
+
+        var response = await client.PutAsJsonAsync("/api/settings", new { settings }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Contains("SystemPrompt", body);
+        Assert.Contains("DefaultLibraryFolder", body);
     }
 
     [Fact]

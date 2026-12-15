@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { ConnectionSection } from './sections/ConnectionSection'
 import { PathsSection } from './sections/PathsSection'
 import { PromptSection } from './sections/PromptSection'
-import { useHasUnsavedChanges, useSettingsStore } from './settingsStore'
+import { useAllFieldsFilled, useHasUnsavedChanges, useSettingsStore } from './settingsStore'
 import styles from './SettingsPage.module.css'
 
 export function SettingsPage() {
@@ -57,10 +57,11 @@ function SettingsForm() {
 /** Sticks to the bottom of the window so Save is always in reach. */
 function SaveBar() {
   const hasUnsavedChanges = useHasUnsavedChanges()
+  const allFieldsFilled = useAllFieldsFilled()
   const saveStatus = useSettingsStore((s) => s.saveStatus)
   const saveErrors = useSettingsStore((s) => s.saveErrors)
-  const discardChanges = useSettingsStore((s) => s.discardChanges)
   const isSaving = saveStatus === 'saving'
+  const canSave = hasUnsavedChanges && allFieldsFilled && !isSaving
 
   return (
     <div className={styles.saveBar}>
@@ -71,16 +72,13 @@ function SaveBar() {
               <li key={error}>{error}</li>
             ))}
           </ul>
-        ) : saveStatus === 'saved' ? (
-          <span className={styles.saved}>Settings saved.</span>
+        ) : !allFieldsFilled ? (
+          <span className={styles.muted}>Fill in every field to save.</span>
         ) : hasUnsavedChanges ? (
           <span className={styles.muted}>You have unsaved changes.</span>
         ) : null}
       </div>
-      <Button onClick={discardChanges} disabled={!hasUnsavedChanges || isSaving}>
-        Discard
-      </Button>
-      <Button type="submit" variant="primary" disabled={!hasUnsavedChanges || isSaving}>
+      <Button type="submit" variant="primary" disabled={!canSave}>
         {isSaving ? 'Saving…' : 'Save changes'}
       </Button>
     </div>
