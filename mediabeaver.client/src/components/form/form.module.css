@@ -140,6 +140,16 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
+/* A read-only box that opens a picker when clicked. */
+.pickable {
+  cursor: pointer;
+}
+
+/* The prompt is a sentence, not a path, so it reads better in the normal font. */
+.pickable::placeholder {
+  font-family: var(--font-sans);
+}
+
 .mono {
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   font-size: 14px;

@@ -1,7 +1,7 @@
 import { FolderOpen, Sparkles, type LucideIcon } from 'lucide-react'
-import { TextField } from '../../components/form/TextField'
 import { SplitPane } from '../../components/layout/SplitPane'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { FolderPathField } from '../folders/FolderPathField'
 import { useDiscoverStore } from './discoverStore'
 import styles from './DiscoverPage.module.css'
 
@@ -44,13 +44,11 @@ function LibraryPathField() {
   const setLibraryPath = useDiscoverStore((s) => s.setLibraryPath)
 
   return (
-    <TextField
+    <FolderPathField
       label="Library path"
       value={libraryPath}
       onChange={setLibraryPath}
-      placeholder="D:\Music"
-      mono
-      spellCheck={false}
+      placeholder="Click to choose a folder"
       hint="The folder to scan for music files, as seen by the server."
     />
   )
@@ -61,13 +59,11 @@ function NewLibraryPathField() {
   const setNewLibraryPath = useDiscoverStore((s) => s.setNewLibraryPath)
 
   return (
-    <TextField
+    <FolderPathField
       label="New library path"
       value={newLibraryPath}
       onChange={setNewLibraryPath}
-      placeholder="D:\Music (organised)"
-      mono
-      spellCheck={false}
+      placeholder="Click to choose a folder"
       hint="Where files are moved once they've been identified and organised."
     />
   )
