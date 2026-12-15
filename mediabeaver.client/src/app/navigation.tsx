@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
-import { House, Microscope, Settings, type LucideIcon } from 'lucide-react'
+import { FolderTree, House, Settings, type LucideIcon } from 'lucide-react'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
-import { DiscoverPage } from '../features/discover/DiscoverPage'
+import { OrganisePage } from '../features/organise/OrganisePage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 
 /** One entry in the left-hand menu, and the page it opens. */
@@ -22,7 +22,7 @@ export interface NavItemConfig {
 export const navItems: readonly NavItemConfig[] = [
   { path: 'dashboard', label: 'Dashboard', icon: House, page: DashboardPage },
   { path: 'settings', label: 'Settings', icon: Settings, page: SettingsPage },
-  { path: 'discover', label: 'Discover', icon: Microscope, page: DiscoverPage, fullWidth: true },
+  { path: 'organise', label: 'Organise', icon: FolderTree, page: OrganisePage, fullWidth: true },
 ]
 
 export const defaultPath = navItems[0].path

@@ -1,72 +1,137 @@
-import { FolderOpen, Sparkles, type LucideIcon } from 'lucide-react'
-import { SplitPane } from '../../components/layout/SplitPane'
+import { useEffect, type ReactNode } from 'react'
+import { FolderInput, FolderTree, ListMusic, Search, Sparkles, type LucideIcon } from 'lucide-react'
+import { SelectField } from '../../components/form/SelectField'
+import { ResizableColumns, type Column } from '../../components/layout/ResizableColumns'
+import { IconButton } from '../../components/ui/IconButton'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { StepHeading } from '../../components/ui/StepHeading'
 import { FolderPathField } from '../folders/FolderPathField'
-import { useDiscoverStore } from './discoverStore'
-import styles from './DiscoverPage.module.css'
+import { modelOptions } from '../settings/settingsOptions'
+import { useSettingsStore } from '../settings/settingsStore'
+import { useOrganiseStore } from './organiseStore'
+import styles from './OrganisePage.module.css'
 
 /**
- * Fills the visible height: the heading and the two header bars stay put, and each pane
- * below them scrolls on its own.
+ * The organise workflow, one column per step: 1) list the library's files, 2) identify them with
+ * the LLM, 3) move the chosen files into the new library's folder structure.
+ *
+ * Fills the visible height: the heading and the header bars stay put, and the columns' content
+ * scrolls below them.
  */
-export function DiscoverPage() {
-  const splitRatio = useDiscoverStore((s) => s.splitRatio)
-  const setSplitRatio = useDiscoverStore((s) => s.setSplitRatio)
+export function OrganisePage() {
+  const columnSizes = useOrganiseStore((s) => s.columnSizes)
+  const setColumnSizes = useOrganiseStore((s) => s.setColumnSizes)
+
+  const columns: Column[] = [
+    {
+      id: 'library',
+      header: <LibraryHeader />,
+      content: (
+        <EmptyState icon={ListMusic} title="Library contents">
+          The music files found in your library path will appear here.
+        </EmptyState>
+      ),
+    },
+    {
+      id: 'identify',
+      header: <IdentifyHeader />,
+      content: (
+        <EmptyState icon={Sparkles} title="Media info">
+          What the LLM identifies about each file, such as the band, album and title, will appear here.
+        </EmptyState>
+      ),
+    },
+    {
+      id: 'move',
+      header: <MoveHeader />,
+      content: (
+        <EmptyState icon={FolderTree} title="New library">
+          The folders and files in your new library will appear here once they've been moved.
+        </EmptyState>
+      ),
+    },
+  ]
 
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
-        <PageHeader title="Discover" description="Identify and tag your music files." />
+        <PageHeader title="Organise" description="Identify and tag your music files." />
       </div>
-      <SplitPane
-        ratio={splitRatio}
-        onRatioChange={setSplitRatio}
-        dividerLabel="Resize the library and results panes"
-        startHeader={<LibraryPathField />}
-        startContent={
-          <EmptyState icon={FolderOpen} title="Your library">
-            The music files found in your library path will appear here.
-          </EmptyState>
-        }
-        endHeader={<NewLibraryPathField />}
-        endContent={
-          <EmptyState icon={Sparkles} title="Suggested changes">
-            The LLM's suggested names and tags for each file will appear here for you to review.
-          </EmptyState>
-        }
-      />
+      <ResizableColumns columns={columns} sizes={columnSizes} onSizesChange={setColumnSizes} />
     </div>
   )
 }
 
-function LibraryPathField() {
-  const libraryPath = useDiscoverStore((s) => s.libraryPath)
-  const setLibraryPath = useDiscoverStore((s) => s.setLibraryPath)
+function LibraryHeader() {
+  const libraryPath = useOrganiseStore((s) => s.libraryPath)
+  const setLibraryPath = useOrganiseStore((s) => s.setLibraryPath)
 
   return (
-    <FolderPathField
-      label="Library path"
-      value={libraryPath}
-      onChange={setLibraryPath}
-      placeholder="Click to choose a folder"
-      hint="The folder to scan for music files, as seen by the server."
-    />
+    <>
+      <StepHeading step={1} title="List library contents" />
+      <FolderPathField
+        label="Library path"
+        hideLabel
+        value={libraryPath}
+        onChange={setLibraryPath}
+        placeholder="C:\My\Library\path"
+      />
+    </>
   )
 }
 
-function NewLibraryPathField() {
-  const newLibraryPath = useDiscoverStore((s) => s.newLibraryPath)
-  const setNewLibraryPath = useDiscoverStore((s) => s.setNewLibraryPath)
+/** The model starts as the one chosen in Settings, until it's changed here. */
+function IdentifyHeader() {
+  const model = useOrganiseStore((s) => s.model)
+  const setModel = useOrganiseStore((s) => s.setModel)
+  const loadSettings = useSettingsStore((s) => s.load)
+  const settingsModel = useSettingsStore((s) => s.saved?.connection.model)
+
+  useEffect(() => {
+    void loadSettings()
+  }, [loadSettings])
 
   return (
-    <FolderPathField
-      label="New library path"
-      value={newLibraryPath}
-      onChange={setNewLibraryPath}
-      placeholder="Click to choose a folder"
-      hint="Where files are moved once they've been identified and organised."
-    />
+    <>
+      <StepHeading step={2} title="Identify" />
+      <ControlRow>
+        <SelectField
+          label="Model"
+          hideLabel
+          value={model ?? settingsModel ?? modelOptions[0].value}
+          options={modelOptions}
+          onChange={setModel}
+        />
+        <IconButton label="Identify the files" icon={<Search size={18} aria-hidden />} />
+      </ControlRow>
+    </>
   )
+}
+
+function MoveHeader() {
+  const newLibraryPath = useOrganiseStore((s) => s.newLibraryPath)
+  const setNewLibraryPath = useOrganiseStore((s) => s.setNewLibraryPath)
+
+  return (
+    <>
+      <StepHeading step={3} title="Move" />
+      <ControlRow>
+        <FolderPathField
+          label="New library path"
+          hideLabel
+          value={newLibraryPath}
+          onChange={setNewLibraryPath}
+          placeholder="C:\My\NewLibrary\path"
+        />
+        <IconButton label="Move the selected files" icon={<FolderInput size={18} aria-hidden />} />
+      </ControlRow>
+    </>
+  )
+}
+
+/** A field that takes the free width, with buttons on its right. */
+function ControlRow({ children }: { children: ReactNode }) {
+  return <div className={styles.controlRow}>{children}</div>
 }
 
 function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: string }) {

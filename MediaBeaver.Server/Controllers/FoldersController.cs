@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MediaBeaver.Server.Controllers;
 
-/// <summary>Browses folders on the server, for the folder picker on the Discover page.</summary>
+/// <summary>Browses folders on the server, for the folder picker on the Organise page.</summary>
 [ApiController]
 [Route("api/[controller]")]
 public class FoldersController : ControllerBase

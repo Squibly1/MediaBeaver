@@ -11,7 +11,7 @@
 }
 
 .content {
-  /* Also read by full-width pages (e.g. Discover) to line their content up with other pages. */
+  /* Also read by full-width pages (e.g. Organise) to line their content up with other pages. */
   --content-padding-y: 40px;
   --content-padding-x: 48px;
 

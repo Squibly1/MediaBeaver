@@ -6,6 +6,8 @@ export interface FieldLayoutProps {
   hint?: ReactNode
   /** Take one column of the section's grid instead of the full width. */
   half?: boolean
+  /** Hide the label visually (it's still read out by screen readers). For compact layouts like header bars. */
+  hideLabel?: boolean
 }
 
 /** Props every control spreads on: once the user leaves the field it is marked touched, so errors show. */
@@ -20,7 +22,7 @@ interface FieldProps extends FieldLayoutProps {
 }
 
 /** Label, control and hint text, linked together for screen readers. Used by the specific field components. */
-export function Field({ label, hint, half, children }: FieldProps) {
+export function Field({ label, hint, half, hideLabel, children }: FieldProps) {
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   const [touched, setTouched] = useState(false)
@@ -28,7 +30,7 @@ export function Field({ label, hint, half, children }: FieldProps) {
 
   return (
     <div className={`${styles.field} ${half ? styles.half : ''}`}>
-      <label htmlFor={id} className={styles.label}>
+      <label htmlFor={id} className={hideLabel ? styles.visuallyHidden : styles.label}>
         {label}
       </label>
       {children({ id, hintId, touchedProps })}

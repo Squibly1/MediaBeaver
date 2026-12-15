@@ -16,7 +16,7 @@ public sealed record FolderEntry(string Name, string Path, FolderKind Kind);
 public sealed record FolderListing(string? Path, string? Parent, IReadOnlyList<FolderEntry> Folders);
 
 /// <summary>
-/// Lists folders on the server's file system, for the folder picker on the Discover page. A browser
+/// Lists folders on the server's file system, for the folder picker on the Organise page. A browser
 /// can't see real paths on the server, so the page browses through this instead.
 /// </summary>
 public static class FolderBrowser

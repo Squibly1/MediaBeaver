@@ -1,6 +1,6 @@
 /*
- * A full-width page: the heading keeps the usual page padding, and the panes run edge to edge
- * below it. Exactly the visible height, so only the panes scroll.
+ * A full-width page: the heading keeps the usual page padding, and the columns run edge to edge
+ * below it. Exactly the visible height, so only the columns' content scrolls.
  */
 .page {
   --split-edge-padding: var(--content-padding-x);
@@ -13,6 +13,25 @@
 
 .intro {
   padding: var(--content-padding-y) var(--content-padding-x) 0;
+}
+
+/*
+ * A field filling the free width with buttons to its right (the field's wrapper is its first child).
+ * The buttons stretch to exactly the field's height, so their tops and bottoms line up with it.
+ */
+.controlRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.controlRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.controlRow > button {
+  height: auto;
 }
 
 .empty {

@@ -17,6 +17,7 @@ export function TextField({
   label,
   hint,
   half,
+  hideLabel,
   value,
   onChange,
   mono,
@@ -26,7 +27,7 @@ export function TextField({
   ...inputProps
 }: TextFieldProps) {
   return (
-    <Field label={label} hint={hint} half={half}>
+    <Field label={label} hint={hint} half={half} hideLabel={hideLabel}>
       {({ id, hintId, touchedProps }) => {
         const input = (
           <input

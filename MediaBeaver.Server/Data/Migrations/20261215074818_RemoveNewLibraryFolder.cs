@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MediaBeaver.Server.Data.Migrations
 {
     /// <summary>
-    /// Removes the new library folder (it moves to the Discover page) and renames the library folder
+    /// Removes the new library folder (it moves to the Organise page) and renames the library folder
     /// to the default library folder, keeping its saved value.
     /// </summary>
     public partial class RemoveNewLibraryFolder : Migration

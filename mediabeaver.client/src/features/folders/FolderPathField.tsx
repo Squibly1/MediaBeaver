@@ -11,13 +11,15 @@ interface FolderPathFieldProps {
   hint?: ReactNode
   placeholder?: string
   half?: boolean
+  /** Hide the label visually (screen readers still read it). */
+  hideLabel?: boolean
 }
 
 /**
  * A read-only path box: the path is chosen with the server folder picker, opened by clicking the box,
  * its Browse button, or pressing Enter or Space while the box has focus.
  */
-export function FolderPathField({ label, value, onChange, hint, placeholder, half }: FolderPathFieldProps) {
+export function FolderPathField({ label, value, onChange, hint, placeholder, half, hideLabel }: FolderPathFieldProps) {
   const [isPicking, setIsPicking] = useState(false)
 
   return (
@@ -29,6 +31,7 @@ export function FolderPathField({ label, value, onChange, hint, placeholder, hal
         hint={hint}
         placeholder={placeholder}
         half={half}
+        hideLabel={hideLabel}
         mono
         readOnly
         spellCheck={false}

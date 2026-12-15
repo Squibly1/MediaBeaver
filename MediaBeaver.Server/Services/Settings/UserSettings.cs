@@ -82,7 +82,7 @@ public sealed record PromptSettings
     public string UserPrompt { get; init; } = DefaultUserPrompt;
 }
 
-/// <summary>How organised files are laid out. The library folders are chosen on the Discover page.</summary>
+/// <summary>How organised files are laid out. The library folders are chosen on the Organise page.</summary>
 public sealed record PathSettings
 {
     public const string DefaultStructure = @"{Band}\{Album}({Year})\{TrackNumber}{Title}";

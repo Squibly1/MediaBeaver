@@ -12,12 +12,12 @@ interface SelectFieldProps<T extends string> extends FieldLayoutProps {
   onChange: (value: T) => void
 }
 
-export function SelectField<T extends string>({ label, hint, half, value, options, onChange }: SelectFieldProps<T>) {
+export function SelectField<T extends string>({ label, hint, half, hideLabel, value, options, onChange }: SelectFieldProps<T>) {
   // Keep a saved value that isn't in the list (e.g. a retired model) visible rather than silently changing it.
   const allOptions = options.some((o) => o.value === value) ? options : [{ value, label: value }, ...options]
 
   return (
-    <Field label={label} hint={hint} half={half}>
+    <Field label={label} hint={hint} half={half} hideLabel={hideLabel}>
       {({ id, hintId, touchedProps }) => (
         <select
           id={id}

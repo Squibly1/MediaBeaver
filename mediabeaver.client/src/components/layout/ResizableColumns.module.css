@@ -1,9 +1,11 @@
 /*
- * Grid: header bars in the top row and one shared scroll area below, with the divider spanning
- * both rows in the middle column. The scroll area uses a subgrid, so its two bodies sit in the
- * same columns as the header bars and move with the divider.
+ * Grid: header bars in the top row and one shared scroll area below, with a divider between each
+ * pair of columns spanning both rows. The scroll area uses a subgrid, so each column's content sits
+ * in the same track as its header bar and moves with the dividers.
+ *
+ * Each cell gets its track from the --column custom property (and --row on narrow screens).
  */
-.split {
+.columns {
   flex: 1;
   min-height: 0;
   display: grid;
@@ -11,19 +13,24 @@
   border-top: 1px solid var(--border);
 }
 
-.split[data-dragging] {
+.columns[data-dragging] {
   cursor: col-resize;
   user-select: none;
 }
 
+.header,
+.body {
+  grid-column: var(--column);
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
 /* Set --split-edge-padding to line the outer edges up with the rest of the page. */
-.start {
-  grid-column: 1;
+.first {
   padding-left: var(--split-edge-padding, 20px);
 }
 
-.end {
-  grid-column: 3;
+.last {
   padding-right: var(--split-edge-padding, 20px);
 }
 
@@ -52,20 +59,9 @@
   padding-bottom: 20px;
 }
 
-/* Inner edges, next to the divider. */
-.header.start,
-.body.start {
-  padding-right: 20px;
-}
-
-.header.end,
-.body.end {
-  padding-left: 20px;
-}
-
 /* A wide, invisible grab area with a thin line in its middle that thickens and turns accent on hover. */
 .divider {
-  grid-column: 2;
+  grid-column: var(--column);
   grid-row: 1 / -1;
   position: relative;
   width: 11px;
@@ -91,7 +87,7 @@
 
 .divider:hover::before,
 .divider:focus-visible::before,
-.split[data-dragging] .divider::before {
+.divider:active::before {
   width: 3px;
   background: var(--accent);
 }
@@ -100,42 +96,33 @@
   outline: none;
 }
 
-/* Narrow screens: stack everything in one column and drop the divider. */
+/* Narrow screens: header bars stacked at the top, then each column's content, one under another. */
 @media (max-width: 768px) {
-  .split {
+  .columns {
     grid-template-columns: minmax(0, 1fr) !important;
-    grid-template-rows: auto auto auto;
+    grid-template-rows: none;
+    grid-auto-rows: auto;
   }
 
   .divider {
     display: none;
   }
 
-  .start,
-  .end {
+  .header,
+  .body {
     grid-column: 1;
-  }
-
-  .header.start {
-    grid-row: 1;
-  }
-
-  .header.end {
-    grid-row: 2;
+    grid-row: var(--row);
+    padding-left: var(--split-edge-padding, 20px);
+    padding-right: var(--split-edge-padding, 20px);
   }
 
   .scroll {
-    grid-row: 3;
+    grid-row: calc(var(--header-rows) + 1);
     overflow: visible;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .body.start {
-    grid-row: 1;
-  }
-
-  .body.end {
-    grid-row: 2;
+  .body + .body {
     border-top: 1px solid var(--border);
   }
 }
