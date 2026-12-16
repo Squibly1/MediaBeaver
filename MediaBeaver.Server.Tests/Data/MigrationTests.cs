@@ -75,5 +75,45 @@ public sealed class MigrationTests : IDisposable
         Assert.Equal(FileSystemSettings.DefaultMusicFileExtensions, row.FileSystem.MusicFileExtensions);
         Assert.True(row.FileSystem.CopyFiles);
         Assert.True(row.FileSystem.OnlyShowMusicFiles);
+        Assert.True(row.FileSystem.ClearMetadataTags);
+        Assert.Equal(FileSystemSettings.DefaultMultiDiscLibraryStructure, row.FileSystem.MultiDiscLibraryStructure);
+    }
+
+    [Theory]
+    [InlineData(@"{Band}\{Album}({Year})\{TrackNumber}{Title}", @"{AlbumArtist}|{Artist}\{Album}[ ({Year})]\[{DiscNumber}-]{TrackNumber} {Title}")]
+    [InlineData(@"{Band}\{Album} ({Year})\{Title}", @"{AlbumArtist}|{Artist}\{Album} [({Year})]\{Title}")]
+    [InlineData(@"{Artist}\{Title}", @"{Artist}\{Title}")]
+    public async Task SingleFileStructure_ConvertsTheSavedPatternToTheNewRules(string saved, string expected)
+    {
+        await using var db = CreateContext();
+        await CreateOriginalDatabaseAsync(db);
+        await db.GetService<IMigrator>().MigrateAsync("MultiDiscLibraryStructure", cancellationToken: Ct);
+        await db.Database.ExecuteSqlAsync($"UPDATE Settings SET FileSystem_NewLibraryStructure = {saved}", Ct);
+
+        await db.GetService<IMigrator>().MigrateAsync("SingleFileStructure", cancellationToken: Ct);
+
+        var structure = await db.Database
+            .SqlQueryRaw<string>("SELECT FileSystem_NewLibraryStructure AS Value FROM Settings")
+            .SingleAsync(Ct);
+        Assert.Equal(expected, structure);
+    }
+
+    [Theory]
+    [InlineData(@"{AlbumArtist}|{Artist}\{Album}[ ({Year})]\[{DiscNumber}-]{TrackNumber} {Title}", @"{Artist}\{Album} ({Year})\{TrackNumber} {Title}")]
+    [InlineData(@"{AlbumArtist}|{Artist}\{Album} [({Year})]\{TrackNumber} {Title}", @"{Band}\{Album} ({Year})\{TrackNumber} {Title}")]
+    [InlineData(@"{Artist}\{Title}", @"{Artist}\{Title}")]
+    public async Task SingleAndMultiDiscStructures_ConvertsTheSavedPatternBack(string saved, string expected)
+    {
+        await using var db = CreateContext();
+        await CreateOriginalDatabaseAsync(db);
+        await db.GetService<IMigrator>().MigrateAsync("SingleFileStructure", cancellationToken: Ct);
+        await db.Database.ExecuteSqlAsync($"UPDATE Settings SET FileSystem_NewLibraryStructure = {saved}", Ct);
+
+        await db.GetService<IMigrator>().MigrateAsync("SingleAndMultiDiscStructures", cancellationToken: Ct);
+
+        var structure = await db.Database
+            .SqlQueryRaw<string>("SELECT FileSystem_NewLibraryStructure AS Value FROM Settings")
+            .SingleAsync(Ct);
+        Assert.Equal(expected, structure);
     }
 }

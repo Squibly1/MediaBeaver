@@ -1,0 +1,154 @@
+/* Shared by the Organise page's three panes: their control rows, result rows and messages. */
+
+/*
+ * A field filling the free width with buttons to its right (the field's wrapper is its first child).
+ * The buttons stretch to exactly the field's height, so their tops and bottoms line up with it.
+ */
+.controlRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.controlRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.controlRow > button {
+  height: auto;
+}
+
+/*
+ * Result rows. A fixed height, so later the same file's row in each column lines up across the
+ * page. Text never wraps; TruncatedText cuts it off with "…" and a tooltip.
+ */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  min-width: 0;
+}
+
+.rowIcon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.row:has(.rowCheckbox) {
+  cursor: pointer;
+}
+
+/* The same size as the icons, so the checkbox, icon and text columns line up from row to row. */
+.rowCheckbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/*
+ * Files sit under their folder, indented one checkbox and gap, so each file's checkbox lines up
+ * with the folder icon and its icon lines up with the folder's name.
+ */
+.fileRow {
+  padding-left: 24px;
+}
+
+.musicIcon {
+  color: var(--accent);
+}
+
+/* Bold: the files are at this step now. */
+.rowText {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+/*
+ * Greyed out: a library file that has already been identified (it's in step 2's column). It can
+ * still be ticked and identified again.
+ */
+.processed .rowText,
+.processed .rowIcon {
+  color: var(--text-muted);
+}
+
+/* The "Select all" row at the top of a list, set apart from the rows below it. */
+.selectAll {
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.selectAllText {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.status {
+  padding: 8px 0;
+  color: var(--text-muted);
+}
+
+.error {
+  padding: 8px 0;
+  color: var(--error);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 36ch;
+  margin: 48px auto;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--accent);
+}
+
+.emptyTitle {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.emptyText {
+  color: var(--text-muted);
+}
+
+/* A button's icon while its step is working (identifying or organising). */
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

@@ -25,6 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Tiny tagged audio files (0.2 s of silence, made with ffmpeg) for the tag-writing tests -->
+    <None Include="Organise\TestAudio\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MediaBeaver.Server\MediaBeaver.Server.csproj" />
   </ItemGroup>
 

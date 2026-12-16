@@ -164,6 +164,7 @@ export const useAllFieldsFilled = () =>
       isFilled(prompt.systemPrompt) &&
       isFilled(prompt.userPrompt) &&
       isFilled(fileSystem.musicFileExtensions) &&
-      isFilled(fileSystem.newLibraryStructure)
+      isFilled(fileSystem.newLibraryStructure) &&
+      isFilled(fileSystem.multiDiscLibraryStructure)
     )
   })

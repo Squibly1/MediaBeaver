@@ -20,7 +20,11 @@ export interface FileSystemSettings {
   onlyShowMusicFiles: boolean
   /** True to copy files into the new library and leave the originals; false to move them. */
   copyFiles: boolean
+  clearMetadataTags: boolean
+  /** "Single disc file structure": the pattern for tracks on a single-disc album. */
   newLibraryStructure: string
+  /** "Multi disc file structure": the pattern for tracks on an album with more than one disc. */
+  multiDiscLibraryStructure: string
 }
 
 export interface UserSettings {

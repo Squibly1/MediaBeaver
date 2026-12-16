@@ -49,8 +49,16 @@ namespace MediaBeaver.Server.Data.Migrations
                         {
                             b1.IsRequired();
 
+                            b1.Property<bool>("ClearMetadataTags")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<bool>("CopyFiles")
                                 .HasColumnType("INTEGER");
+
+                            b1.Property<string>("MultiDiscLibraryStructure")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("TEXT");
 
                             b1.Property<string>("MusicFileExtensions")
                                 .IsRequired()

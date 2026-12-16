@@ -11,7 +11,7 @@ public class LibraryController(ISettingsStore settingsStore) : ControllerBase
 {
     /// <summary>
     /// GET api/library/files?path=D:\Music: the files in the folder and its subfolders, as relative paths.
-    /// With "Only show music files" on in Settings, only files with the music file extensions are listed.
+    /// With "Show music files only" on in Settings, only files with the music file extensions are listed.
     /// </summary>
     [HttpGet("files")]
     [ProducesResponseType<LibraryListing>(StatusCodes.Status200OK)]

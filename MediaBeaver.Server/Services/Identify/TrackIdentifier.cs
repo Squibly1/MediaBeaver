@@ -15,7 +15,12 @@ public sealed record LlmTrack(
     [property: JsonPropertyName("Album")] string Album,
     [property: JsonPropertyName("Album Artist")] string AlbumArtist,
     [property: JsonPropertyName("Track number")] string TrackNumber,
+    [property: JsonPropertyName("Track total")] string TrackTotal,
+    [property: JsonPropertyName("Disc number")] string DiscNumber,
+    [property: JsonPropertyName("Disc total")] string DiscTotal,
     [property: JsonPropertyName("Year/Date")] string Year,
+    [property: JsonPropertyName("Genre")] string Genre,
+    [property: JsonPropertyName("Compilation")] bool Compilation,
     [property: JsonPropertyName("Confidence")] double Confidence);
 
 /// <summary>The LLM's whole reply: one entry per file path it was sent.</summary>
@@ -23,6 +28,7 @@ public sealed record LlmTrackList([property: JsonPropertyName("tracks")] IReadOn
 
 /// <summary>A file the LLM identified, as the Organise page shows it.</summary>
 /// <param name="RelativePath">The file's path from the library folder, as the page sent it.</param>
+/// <param name="Compilation">True if the album is a compilation of different artists (album artist "Various Artists").</param>
 /// <param name="Confidence">0 to 1: how likely every field is right.</param>
 public sealed record IdentifiedTrack(
     string RelativePath,
@@ -31,7 +37,12 @@ public sealed record IdentifiedTrack(
     string Album,
     string AlbumArtist,
     string TrackNumber,
+    string TrackTotal,
+    string DiscNumber,
+    string DiscTotal,
     string Year,
+    string Genre,
+    bool Compilation,
     double Confidence);
 
 /// <param name="Model">The model that identified the files.</param>
@@ -156,7 +167,12 @@ public sealed class TrackIdentifier(ILlmClient llm, ISettingsStore settingsStore
                 track.Album,
                 track.AlbumArtist,
                 track.TrackNumber,
+                track.TrackTotal,
+                track.DiscNumber,
+                track.DiscTotal,
                 track.Year,
+                track.Genre,
+                track.Compilation,
                 Math.Clamp(track.Confidence, 0, 1)));
         }
 

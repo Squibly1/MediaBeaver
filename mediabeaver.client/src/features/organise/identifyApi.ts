@@ -10,8 +10,16 @@ export interface IdentifiedTrack {
   album: string
   albumArtist: string
   trackNumber: string
+  /** Blank if the LLM didn't know. */
+  trackTotal: string
+  discNumber: string
+  /** Blank if the LLM didn't know. */
+  discTotal: string
   /** A year or a full date, as the LLM gave it. */
   year: string
+  genre: string
+  /** True for a various-artists compilation. */
+  compilation: boolean
   /** 0 to 1: how likely every field is right. */
   confidence: number
 }

@@ -1,12 +1,17 @@
 import { create } from 'zustand'
 import { identifyFiles, type IdentifiedTrack } from './identifyApi'
 import { fetchLibraryFiles, type LibraryFile } from './libraryApi'
+import { organiseFiles, type OrganisedFile } from './organiseApi'
 
 type ScanStatus = 'idle' | 'scanning' | 'ready' | 'error'
 type IdentifyStatus = 'idle' | 'identifying' | 'done'
+type OrganiseStatus = 'idle' | 'organising' | 'done'
 
 /** How many folders are sent to the LLM at once. More is faster, but runs into rate limits sooner. */
 const FOLDERS_AT_ONCE = 3
+
+/** How many tracks go in each organise request, so progress shows as the files are copied. */
+const TRACKS_PER_REQUEST = 20
 
 export interface IdentifyError {
   /** The folder whose prompt failed, e.g. \ACDC\Back In Black. */
@@ -25,6 +30,8 @@ interface OrganiseState {
   scanError: string | null
   /** Step 1: the files ticked to work on, by relative path. */
   selectedFiles: ReadonlySet<string>
+  /** Step 2: the identified tracks ticked to organise, by relative path. */
+  selectedTracks: ReadonlySet<string>
   /** Step 2: the model to identify files with. Null means "use the model from Settings". */
   model: string | null
   /** Step 2: identifying the ticked files, one prompt per folder. */
@@ -39,6 +46,16 @@ interface OrganiseState {
   identifyErrors: IdentifyError[]
   /** Step 3: where organised files go. */
   newLibraryPath: string
+  /** Step 3: organising the ticked tracks into the new library. */
+  organiseStatus: OrganiseStatus
+  /** Tracks sent, and tracks done (or failed), so far. */
+  organiseProgress: { done: number; total: number }
+  /** Files put into the new library, from every run since the new library folder was chosen. */
+  organisedFiles: OrganisedFile[]
+  /** Files that couldn't be organised, and why. */
+  organiseErrors: OrganisedFile[]
+  /** Why a whole organise run failed (e.g. the server couldn't be reached), if it did. */
+  organiseFailure: string | null
   /** Share of the width for each of the three columns. */
   columnSizes: number[]
 
@@ -46,10 +63,17 @@ interface OrganiseState {
   setLibraryPath: (value: string) => void
   /** Ticks or unticks the given files. */
   setFilesSelected: (relativePaths: readonly string[], selected: boolean) => void
+  /** Ticks or unticks the given identified tracks. */
+  setTracksSelected: (relativePaths: readonly string[], selected: boolean) => void
   setModel: (value: string) => void
   /** Sends the ticked files to the LLM, one prompt per folder, adding to the earlier results. */
   identifySelected: () => Promise<void>
   setNewLibraryPath: (value: string) => void
+  /**
+   * Copies or moves the ticked tracks into the new library, writing their identified details into
+   * their tags, adding to the earlier results. Moved files leave the library list.
+   */
+  organiseSelected: () => Promise<void>
   setColumnSizes: (sizes: number[]) => void
 }
 
@@ -57,6 +81,8 @@ interface OrganiseState {
 let scanInProgress: AbortController | null = null
 /** The identify run in progress, so a new run or another library folder cancels it. */
 let identifyInProgress: AbortController | null = null
+/** The organise run in progress, so another library folder cancels it. */
+let organiseInProgress: AbortController | null = null
 
 const noIdentifyResults = {
   identifyStatus: 'idle',
@@ -64,6 +90,15 @@ const noIdentifyResults = {
   identifiedTracks: [],
   unidentifiedFiles: [],
   identifyErrors: [],
+  selectedTracks: new Set<string>(),
+} satisfies Partial<OrganiseState>
+
+const noOrganiseResults = {
+  organiseStatus: 'idle',
+  organiseProgress: { done: 0, total: 0 },
+  organisedFiles: [],
+  organiseErrors: [],
+  organiseFailure: null,
 } satisfies Partial<OrganiseState>
 
 /** Splits the ticked files by folder, keeping the library's order, as each folder gets its own prompt. */
@@ -78,6 +113,16 @@ function selectedByFolder(files: readonly LibraryFile[], selected: ReadonlySet<s
   return [...folders]
 }
 
+/** A copy of a set of ticked paths, with the given ones ticked or unticked. */
+function withTicks(ticked: ReadonlySet<string>, paths: readonly string[], tick: boolean) {
+  const next = new Set(ticked)
+  for (const path of paths) {
+    if (tick) next.add(path)
+    else next.delete(path)
+  }
+  return next
+}
+
 /** State for the Organise page. Kept when you leave the page, so your choices and layout are still there when you return. */
 export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
   libraryPath: '',
@@ -89,11 +134,13 @@ export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
   model: null,
   ...noIdentifyResults,
   newLibraryPath: '',
+  ...noOrganiseResults,
   columnSizes: [1 / 3, 1 / 3, 1 / 3],
 
   setLibraryPath: (value) => {
     scanInProgress?.abort()
     identifyInProgress?.abort()
+    organiseInProgress?.abort()
     set({
       libraryPath: value,
       scanStatus: 'scanning',
@@ -102,6 +149,7 @@ export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
       scanError: null,
       selectedFiles: new Set(),
       ...noIdentifyResults,
+      ...noOrganiseResults,
     })
 
     const controller = new AbortController()
@@ -118,14 +166,9 @@ export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
     )
   },
   setFilesSelected: (relativePaths, selected) =>
-    set((state) => {
-      const next = new Set(state.selectedFiles)
-      for (const path of relativePaths) {
-        if (selected) next.add(path)
-        else next.delete(path)
-      }
-      return { selectedFiles: next }
-    }),
+    set((state) => ({ selectedFiles: withTicks(state.selectedFiles, relativePaths, selected) })),
+  setTracksSelected: (relativePaths, selected) =>
+    set((state) => ({ selectedTracks: withTicks(state.selectedTracks, relativePaths, selected) })),
   setModel: (value) => set({ model: value }),
 
   identifySelected: async () => {
@@ -173,6 +216,59 @@ export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
     if (!controller.signal.aborted) set({ identifyStatus: 'done' })
   },
 
-  setNewLibraryPath: (value) => set({ newLibraryPath: value }),
+  // The results are paths in the new library folder, so they no longer apply once it changes.
+  setNewLibraryPath: (value) =>
+    set((s) => (value === s.newLibraryPath ? {} : { newLibraryPath: value, ...noOrganiseResults })),
+
+  organiseSelected: async () => {
+    const { libraryPath, newLibraryPath, identifiedTracks, selectedTracks } = get()
+    const tracks = identifiedTracks.filter((track) => selectedTracks.has(track.relativePath))
+    if (tracks.length === 0 || !newLibraryPath) return
+
+    organiseInProgress?.abort()
+    const controller = new AbortController()
+    organiseInProgress = controller
+    const sent = new Set(tracks.map((track) => track.relativePath))
+    set((s) => ({
+      organiseStatus: 'organising',
+      organiseProgress: { done: 0, total: tracks.length },
+      organiseErrors: s.organiseErrors.filter((file) => !sent.has(file.relativePath)),
+      organiseFailure: null,
+    }))
+
+    // One batch at a time: the files are copied one by one on the server anyway.
+    for (let start = 0; start < tracks.length; start += TRACKS_PER_REQUEST) {
+      const batch = tracks.slice(start, start + TRACKS_PER_REQUEST)
+      try {
+        const result = await organiseFiles(libraryPath, newLibraryPath, batch, controller.signal)
+        if (controller.signal.aborted) return
+        const done = result.files.filter((file) => file.error === null)
+        const donePaths = done.map((file) => file.relativePath)
+        const doneSet = new Set(donePaths)
+        set((s) => ({
+          organisedFiles: [...s.organisedFiles.filter((file) => !doneSet.has(file.relativePath)), ...done],
+          organiseErrors: [...s.organiseErrors, ...result.files.filter((file) => file.error !== null)],
+          // Organised tracks are unticked, so pressing the button again doesn't redo them.
+          selectedTracks: withTicks(s.selectedTracks, donePaths, false),
+          // Moved files aren't in the library folder any more.
+          ...(result.copied
+            ? {}
+            : {
+                libraryFiles: s.libraryFiles.filter((file) => !doneSet.has(file.relativePath)),
+                selectedFiles: withTicks(s.selectedFiles, donePaths, false),
+              }),
+          organiseProgress: { ...s.organiseProgress, done: s.organiseProgress.done + batch.length },
+        }))
+      } catch (error) {
+        if (controller.signal.aborted) return
+        // The request itself failed, so the rest would too: stop and say why.
+        set({ organiseFailure: error instanceof Error ? error.message : 'Something went wrong' })
+        break
+      }
+    }
+
+    if (!controller.signal.aborted) set({ organiseStatus: 'done' })
+  },
+
   setColumnSizes: (sizes) => set({ columnSizes: sizes }),
 }))

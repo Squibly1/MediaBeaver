@@ -65,7 +65,12 @@ public sealed class IdentifyApiTests : IDisposable
             ["Album"] = "Back in Black",
             ["Album Artist"] = "AC/DC",
             ["Track number"] = number,
+            ["Track total"] = "10",
+            ["Disc number"] = "1",
+            ["Disc total"] = "",
             ["Year/Date"] = "1980",
+            ["Genre"] = "Hard Rock",
+            ["Compilation"] = false,
             ["Confidence"] = confidence,
         });
 
@@ -95,6 +100,11 @@ public sealed class IdentifyApiTests : IDisposable
         Assert.Equal("AC/DC", track.GetProperty("albumArtist").GetString());
         Assert.Equal("1", track.GetProperty("trackNumber").GetString());
         Assert.Equal("1980", track.GetProperty("year").GetString());
+        Assert.Equal("10", track.GetProperty("trackTotal").GetString());
+        Assert.Equal("1", track.GetProperty("discNumber").GetString());
+        Assert.Equal("", track.GetProperty("discTotal").GetString());
+        Assert.Equal("Hard Rock", track.GetProperty("genre").GetString());
+        Assert.False(track.GetProperty("compilation").GetBoolean());
         Assert.Equal(0.95, track.GetProperty("confidence").GetDouble());
         // The LLM left the second file out of its reply
         Assert.Equal([Album("02 Shoot to Thrill.mp3")],
@@ -177,10 +187,18 @@ public sealed class IdentifyApiTests : IDisposable
                       "Album": { "type": "string" },
                       "Album Artist": { "type": "string" },
                       "Track number": { "type": "string" },
+                      "Track total": { "type": "string" },
+                      "Disc number": { "type": "string" },
+                      "Disc total": { "type": "string" },
                       "Year/Date": { "type": "string" },
+                      "Genre": { "type": "string" },
+                      "Compilation": { "type": "boolean" },
                       "Confidence": { "type": "number" }
                     },
-                    "required": [ "File path", "Title", "Artist", "Album", "Album Artist", "Track number", "Year/Date", "Confidence" ],
+                    "required": [
+                      "File path", "Title", "Artist", "Album", "Album Artist", "Track number", "Track total",
+                      "Disc number", "Disc total", "Year/Date", "Genre", "Compilation", "Confidence"
+                    ],
                     "additionalProperties": false
                   }
                 }

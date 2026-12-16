@@ -1,0 +1,12 @@
+/* A track's confidence score, coloured red to green by the page. Never cut off: the title gives way instead. */
+.confidence {
+  flex-shrink: 0;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A track under a disc row: one indent step (as .fileRow) for the disc, and one more for the track. */
+.discTrackRow {
+  padding-left: 48px;
+}

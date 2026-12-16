@@ -52,11 +52,18 @@ public sealed record PromptSettings
           the path itself and then related paths in the same batch, then default to the original studio album.
 
         Filling the fields:
-        - Always fill every field with your best guess. A human will review the results,
-          so a plausible guess is more useful than a blank.
+        - Fill every field with your best guess, unless a field below says it can be empty.
+          A human will review the results, so a plausible guess is more useful than a blank.
         - Return exactly one entry per input path and copy the path unchanged
           into "File path". If a path seems to name more than one song, pick the most
           likely interpretation and lower the confidence.
+        - "Disc number": the disc the track is on, from the path (e.g. "CD2", "Disc 2", "2-05") or
+          the release; "1" for a single-disc release.
+        - "Track total" and "Disc total": how many tracks are on the disc, and how many discs are in
+          the release. Leave them empty ("") if you don't know the release well enough.
+        - "Genre": one main genre for the release, e.g. "Hard Rock".
+        - "Compilation": true only for a various-artists compilation, whose "Album Artist" is then
+          "Various Artists".
 
         Confidence (0–1) reflects how likely ALL filled-in fields are correct:
         - 0.9+  : title and artist explicit, release unambiguous
@@ -80,7 +87,8 @@ public sealed record PromptSettings
 public sealed record FileSystemSettings
 {
     public const string DefaultMusicFileExtensions = ".mp3, .flac, .m4a, .aac, .ogg, .opus, .wma, .wav, .aif, .aiff, .ape, .wv";
-    public const string DefaultNewLibraryStructure = @"{Band}\{Album}({Year})\{TrackNumber}{Title}";
+    public const string DefaultNewLibraryStructure = @"{Artist}\{Album} ({Year})\{TrackNumber} {Title}";
+    public const string DefaultMultiDiscLibraryStructure = @"{Artist}\{Album} ({Year})\Disk {DiscNumber}\{TrackNumber} {Title}";
 
     /// <summary>Extensions of the files treated as music, separated by commas.</summary>
     [Required, StringLength(500)]
@@ -102,7 +110,26 @@ public sealed record FileSystemSettings
     /// <summary>True to copy files into the new library and leave the originals; false to move them.</summary>
     public bool CopyFiles { get; init; } = true;
 
-    /// <summary>Folder and file name pattern for files in the new library.</summary>
+    /// <summary>True to remove the files' existing metadata tags (title, artist, album, ...) when they're organised into the new library.</summary>
+    public bool ClearMetadataTags { get; init; } = true;
+
+    /// <summary>
+    /// "Single disc file structure": the folder and file name pattern for tracks on a single-disc album.
+    /// (Named before the multi-disc pattern was added, so it keeps its original name.)
+    /// </summary>
     [Required, StringLength(500)]
     public string NewLibraryStructure { get; init; } = DefaultNewLibraryStructure;
+
+    /// <summary>"Multi disc file structure": the folder and file name pattern for tracks on an album with more than one disc.</summary>
+    [Required, StringLength(500)]
+    public string MultiDiscLibraryStructure { get; init; } = DefaultMultiDiscLibraryStructure;
+
+    /// <summary>
+    /// The pattern for a track: the multi-disc one if it's on an album with more than one disc (its disc total,
+    /// or its disc number, is more than 1), otherwise the single-disc one.
+    /// </summary>
+    public string LibraryStructureFor(Organise.TrackDetails track) =>
+        Organise.TrackDetails.ParseTrackNumber(track.DiscTotal) > 1 || Organise.TrackDetails.ParseTrackNumber(track.DiscNumber) > 1
+            ? MultiDiscLibraryStructure
+            : NewLibraryStructure;
 }
