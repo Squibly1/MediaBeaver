@@ -45,22 +45,30 @@ namespace MediaBeaver.Server.Data.Migrations
                                 .HasColumnType("TEXT");
                         });
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Paths", "MediaBeaver.Server.Data.Entities.SettingsRecord.Paths#PathSettings", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "FileSystem", "MediaBeaver.Server.Data.Entities.SettingsRecord.FileSystem#FileSystemSettings", b1 =>
                         {
                             b1.IsRequired();
 
-                            b1.Property<string>("DesiredStructure")
+                            b1.Property<bool>("CopyFiles")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("MusicFileExtensions")
                                 .IsRequired()
                                 .HasMaxLength(500)
                                 .HasColumnType("TEXT");
+
+                            b1.Property<string>("NewLibraryStructure")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("OnlyShowMusicFiles")
+                                .HasColumnType("INTEGER");
                         });
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Prompt", "MediaBeaver.Server.Data.Entities.SettingsRecord.Prompt#PromptSettings", b1 =>
                         {
                             b1.IsRequired();
-
-                            b1.Property<bool>("GroupFilesByFolder")
-                                .HasColumnType("INTEGER");
 
                             b1.Property<string>("SystemPrompt")
                                 .IsRequired()

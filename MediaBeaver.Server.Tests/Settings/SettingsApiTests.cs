@@ -40,8 +40,8 @@ public sealed class SettingsApiTests : IDisposable
     private static object ValidSettings(int maxRetries = 3, string effort = "High") => new
     {
         connection = new { model = "claude-haiku-5-5", effort, maxRetries },
-        prompt = new { groupFilesByFolder = false, systemPrompt = "You are a librarian.", userPrompt = "Identify these files." },
-        paths = new { desiredStructure = "{Band}\\{Title}" },
+        prompt = new { systemPrompt = "You are a librarian.", userPrompt = "Identify these files." },
+        fileSystem = new { musicFileExtensions = ".mp3, .flac", copyFiles = true, newLibraryStructure = "{Band}\\{Title}" },
     };
 
     [Fact]
@@ -153,8 +153,8 @@ public sealed class SettingsApiTests : IDisposable
         var settings = new
         {
             connection = new { model = "claude-haiku-5-5", effort = "Medium", maxRetries = 2 },
-            prompt = new { groupFilesByFolder = true, systemPrompt = "", userPrompt = "File paths: {FilePaths}" },
-            paths = new { desiredStructure = "" },
+            prompt = new { systemPrompt = "", userPrompt = "File paths: {FilePaths}" },
+            fileSystem = new { musicFileExtensions = "", copyFiles = true, newLibraryStructure = "" },
         };
 
         var response = await client.PutAsJsonAsync("/api/settings", new { settings }, Ct);
@@ -162,7 +162,8 @@ public sealed class SettingsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.Contains("SystemPrompt", body);
-        Assert.Contains("DesiredStructure", body);
+        Assert.Contains("NewLibraryStructure", body);
+        Assert.Contains("MusicFileExtensions", body);
     }
 
     [Fact]

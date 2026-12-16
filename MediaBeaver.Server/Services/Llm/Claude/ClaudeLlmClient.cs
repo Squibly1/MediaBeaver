@@ -55,7 +55,7 @@ public sealed class ClaudeLlmClient : ILlmClient
         BetaMessage message;
         try
         {
-            message = await _client.Beta.Messages.Create(parameters, cancellationToken);
+            message = await WithConnection(_client, request.Connection).Beta.Messages.Create(parameters, cancellationToken);
         }
         catch (Exception ex) when (TranslateException(ex, cancellationToken) is { } translated)
         {
@@ -68,6 +68,15 @@ public sealed class ClaudeLlmClient : ILlmClient
             "Claude reply from {Model}: stop={StopReason}, input={InputTokens} tokens, output={OutputTokens} tokens",
             response.Model, response.ProviderStopReason, response.Usage.InputTokens, response.Usage.OutputTokens);
         return response;
+    }
+
+    /// <summary>A copy of the SDK client with the request's own key and retries, when it has them.</summary>
+    private static IAnthropicClient WithConnection(IAnthropicClient client, LlmConnection? connection)
+    {
+        if (connection is null) return client;
+        if (!string.IsNullOrWhiteSpace(connection.ApiKey)) client = client.WithOptions(o => o with { ApiKey = connection.ApiKey });
+        if (connection.MaxRetries is { } retries) client = client.WithOptions(o => o with { MaxRetries = retries });
+        return client;
     }
 
     private static void Validate(LlmRequest request)
@@ -171,7 +180,7 @@ public sealed class ClaudeLlmClient : ILlmClient
             OperationCanceledException when cancellationToken.IsCancellationRequested => null,
 
             AnthropicUnauthorizedException => (LlmErrorKind.Authentication,
-                "Claude rejected the credentials. Run `ant auth login`, or set ANTHROPIC_API_KEY / Llm:Claude:ApiKey."),
+                "Claude rejected the API key. Check the key on the Settings page."),
             AnthropicForbiddenException => (LlmErrorKind.PermissionDenied, "These Claude credentials are not allowed to make this request."),
             AnthropicNotFoundException => (LlmErrorKind.InvalidRequest, "Claude could not find the requested resource. Check the model name."),
             AnthropicRateLimitException => (LlmErrorKind.RateLimited, "Claude rate limit reached."),

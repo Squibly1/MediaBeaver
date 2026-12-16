@@ -51,7 +51,7 @@ public sealed class LegacySettingsImporter(
         {
             Connection = settings.Connection,
             Prompt = settings.Prompt,
-            Paths = settings.Paths,
+            FileSystem = settings.FileSystem,
             ProtectedApiKey = legacy.ProtectedApiKey, // same Data Protection purpose, so it stays readable
             UpdatedAt = DateTimeOffset.UtcNow,
         });

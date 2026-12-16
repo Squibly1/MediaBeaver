@@ -34,8 +34,8 @@ public sealed class LegacySettingsImporterTests : IDisposable
             {
               "settings": {
                 "connection": { "model": "claude-opus-5-5", "effort": "High", "maxRetries": 5 },
-                "prompt": { "groupFilesByFolder": false, "systemPrompt": "Old system prompt", "userPrompt": "Old: {FilePaths}" },
-                "paths": { "desiredStructure": "{Band}\\{Title}" }
+                "prompt": { "systemPrompt": "Old system prompt", "userPrompt": "Old: {FilePaths}" },
+                "fileSystem": { "musicFileExtensions": ".mp3", "copyFiles": false, "newLibraryStructure": "{Band}\\{Title}" }
               },
               "protectedApiKey": {{keyJson}}
             }
@@ -53,7 +53,8 @@ public sealed class LegacySettingsImporterTests : IDisposable
         Assert.Equal("claude-opus-5-5", settings.Connection.Model);
         Assert.Equal(LlmReasoningEffort.High, settings.Connection.Effort);
         Assert.Equal("Old system prompt", settings.Prompt.SystemPrompt);
-        Assert.Equal("{Band}\\{Title}", settings.Paths.DesiredStructure);
+        Assert.Equal("{Band}\\{Title}", settings.FileSystem.NewLibraryStructure);
+        Assert.False(settings.FileSystem.CopyFiles);
         Assert.True(File.Exists(LegacyPath)); // the old file is left in place
     }
 

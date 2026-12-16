@@ -153,7 +153,7 @@ const isFilled = (value: string) => value.trim() !== ''
 export const useAllFieldsFilled = () =>
   useSettingsStore(({ draft, hasApiKey, apiKeyInput }) => {
     if (!draft) return false
-    const { connection, prompt, paths } = draft
+    const { connection, prompt, fileSystem } = draft
     const hasKey = hasApiKey || isFilled(apiKeyInput)
     return (
       hasKey &&
@@ -163,6 +163,7 @@ export const useAllFieldsFilled = () =>
       connection.maxRetries <= MAX_RETRIES_LIMIT &&
       isFilled(prompt.systemPrompt) &&
       isFilled(prompt.userPrompt) &&
-      isFilled(paths.desiredStructure)
+      isFilled(fileSystem.musicFileExtensions) &&
+      isFilled(fileSystem.newLibraryStructure)
     )
   })

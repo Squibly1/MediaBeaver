@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using MediaBeaver.Server.Data;
+using MediaBeaver.Server.Services.Identify;
 using MediaBeaver.Server.Services.Llm;
 using MediaBeaver.Server.Services.Settings;
 
@@ -14,6 +15,8 @@ builder.Services.AddLlmClient(builder.Configuration);
 builder.Services.AddMediaBeaverDatabase(builder.Configuration);
 // User settings from the Settings page, kept in the database (API key encrypted)
 builder.Services.AddSettingsStore(builder.Configuration);
+// Identifies music files with the LLM, using the prompts and connection from Settings
+builder.Services.AddScoped<TrackIdentifier>();
 // OpenAPI document at /openapi/v1.json (Development only)
 builder.Services.AddOpenApi();
 

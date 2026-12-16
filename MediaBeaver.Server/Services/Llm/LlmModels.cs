@@ -27,6 +27,16 @@ public enum LlmReasoningEffort
     Max,
 }
 
+/// <summary>How to reach the provider for one request. Null values keep the provider's configured value.</summary>
+/// <param name="ApiKey">The API key to send.</param>
+/// <param name="MaxRetries">How many times to retry rate-limit, overload and network errors.</param>
+public sealed record LlmConnection(string? ApiKey, int? MaxRetries)
+{
+    /// <summary>Hides the key, so logging a request never writes it out.</summary>
+    public override string ToString() =>
+        $"LlmConnection {{ ApiKey = {(ApiKey is null ? "null" : "(hidden)")}, MaxRetries = {MaxRetries} }}";
+}
+
 /// <summary>A request to an <see cref="ILlmClient"/>.</summary>
 public sealed record LlmRequest
 {
@@ -50,6 +60,9 @@ public sealed record LlmRequest
     /// Usually set for you by <see cref="LlmClientExtensions.CompleteJsonAsync{T}"/>.
     /// </summary>
     public JsonElement? ResponseJsonSchema { get; init; }
+
+    /// <summary>Overrides the provider's configured credentials and retries, e.g. with those saved on the Settings page.</summary>
+    public LlmConnection? Connection { get; init; }
 
     /// <summary>Convenience factory for a single-question request.</summary>
     public static LlmRequest FromPrompt(string prompt, string? systemPrompt = null) => new()

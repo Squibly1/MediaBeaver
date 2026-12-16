@@ -1,4 +1,3 @@
-import { CheckboxField } from '../../../components/form/CheckboxField'
 import { FormSection } from '../../../components/form/FormSection'
 import { TextAreaField } from '../../../components/form/TextAreaField'
 import { Button } from '../../../components/ui/Button'
@@ -15,12 +14,6 @@ export function PromptSection() {
 
   return (
     <FormSection title="Prompt" description="What the LLM is told when it identifies your files.">
-      <CheckboxField
-        label="Add files that share the same directory to the same prompt."
-        hint="Use this option if files that share the same directory are related (from the same album and or band for example). This option will speed up your prompts and reduce cost. "
-        checked={prompt.groupFilesByFolder}
-        onChange={(groupFilesByFolder) => update({ groupFilesByFolder })}
-      />
       <TextAreaField
         label="System prompt"
         value={prompt.systemPrompt}

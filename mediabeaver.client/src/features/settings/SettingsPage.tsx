@@ -2,7 +2,7 @@ import { useEffect, type FormEvent } from 'react'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { ConnectionSection } from './sections/ConnectionSection'
-import { PathsSection } from './sections/PathsSection'
+import { FileSystemSection } from './sections/FileSystemSection'
 import { PromptSection } from './sections/PromptSection'
 import { useAllFieldsFilled, useHasUnsavedChanges, useSettingsStore } from './settingsStore'
 import styles from './SettingsPage.module.css'
@@ -48,7 +48,7 @@ function SettingsForm() {
     <form className={styles.form} onSubmit={handleSubmit}>
       <ConnectionSection />
       <PromptSection />
-      <PathsSection />
+      <FileSystemSection />
       <SaveBar />
     </form>
   )

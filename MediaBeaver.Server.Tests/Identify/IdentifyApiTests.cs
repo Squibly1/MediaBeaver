@@ -1,0 +1,228 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MediaBeaver.Server.Services.Identify;
+using MediaBeaver.Server.Services.Llm;
+using MediaBeaver.Server.Tests.Data;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MediaBeaver.Server.Tests.Identify;
+
+/// <summary>Calls api/identify on the real app in memory, with a fake LLM that records what it's sent.</summary>
+public sealed class IdentifyApiTests : IDisposable
+{
+    private readonly TestDatabase _database = new();
+    private readonly FakeLlmClient _llm = new();
+    private readonly WebApplicationFactory<Program> _factory;
+    private readonly string _library;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public IdentifyApiTests()
+    {
+        _library = Path.Combine(_database.Folder, "Library");
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:MediaBeaver", _database.ConnectionString);
+            builder.UseSetting("Settings:LegacyFilePath", Path.Combine(_database.Folder, "no-such-settings.json"));
+            builder.ConfigureTestServices(services => services.AddSingleton<ILlmClient>(_llm));
+        });
+    }
+
+    public void Dispose()
+    {
+        _factory.Dispose();
+        _database.Dispose();
+    }
+
+    private static string Album(string name) => Path.Combine("ACDC", "Back In Black", name);
+
+    private async Task<HttpClient> CreateClientWithSettingsAsync(string? apiKey = "sk-test")
+    {
+        var client = _factory.CreateClient();
+        var settings = new
+        {
+            connection = new { model = "claude-haiku-5-5", effort = "High", maxRetries = 3 },
+            prompt = new { systemPrompt = "You identify music.", userPrompt = "Identify these: {FilePaths}" },
+            fileSystem = new { musicFileExtensions = ".mp3", onlyShowMusicFiles = true, copyFiles = true, newLibraryStructure = "{Band}" },
+        };
+        (await client.PutAsJsonAsync("/api/settings", new { settings, apiKey }, Ct)).EnsureSuccessStatusCode();
+        return client;
+    }
+
+    private Task<HttpResponseMessage> IdentifyAsync(HttpClient client, string[] relativePaths, string? model = null) =>
+        client.PostAsJsonAsync("/api/identify", new { libraryPath = _library, relativePaths, model }, Ct);
+
+    private string TrackJson(string relativePath, string title, string number, double confidence) =>
+        JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["File path"] = relativePath,
+            ["Title"] = title,
+            ["Artist"] = "AC/DC",
+            ["Album"] = "Back in Black",
+            ["Album Artist"] = "AC/DC",
+            ["Track number"] = number,
+            ["Year/Date"] = "1980",
+            ["Confidence"] = confidence,
+        });
+
+    [Fact]
+    public async Task Identify_SendsTheSettingsPromptsAndReturnsTheTracks()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Reply = $$"""{ "tracks": [ {{TrackJson(Album("01 Hells Bells.mp3"), "Hells Bells", "1", 0.95)}} ] }""";
+
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")], "claude-sonnet-5-5");
+
+        response.EnsureSuccessStatusCode();
+        var sent = Assert.Single(_llm.Requests);
+        Assert.Equal("You identify music.", sent.SystemPrompt);
+        var expectedPrompt = "Identify these: \n" + Album("01 Hells Bells.mp3") + "\n" + Album("02 Shoot to Thrill.mp3");
+        Assert.Equal(expectedPrompt, Assert.Single(sent.Messages).Content);
+        Assert.DoesNotContain(_library, sent.Messages[0].Content); // only paths from the library folder are sent
+        Assert.Equal("claude-sonnet-5-5", sent.Model);
+        Assert.Equal(LlmReasoningEffort.High, sent.ReasoningEffort);
+        Assert.Equal(new LlmConnection("sk-test", 3), sent.Connection);
+        Assert.NotNull(sent.ResponseJsonSchema);
+
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var track = Assert.Single(json.GetProperty("tracks").EnumerateArray());
+        Assert.Equal(Album("01 Hells Bells.mp3"), track.GetProperty("relativePath").GetString());
+        Assert.Equal("Hells Bells", track.GetProperty("title").GetString());
+        Assert.Equal("AC/DC", track.GetProperty("albumArtist").GetString());
+        Assert.Equal("1", track.GetProperty("trackNumber").GetString());
+        Assert.Equal("1980", track.GetProperty("year").GetString());
+        Assert.Equal(0.95, track.GetProperty("confidence").GetDouble());
+        // The LLM left the second file out of its reply
+        Assert.Equal([Album("02 Shoot to Thrill.mp3")],
+            json.GetProperty("unidentified").EnumerateArray().Select(p => p.GetString()));
+    }
+
+    [Fact]
+    public async Task Identify_WithoutAModel_UsesTheModelFromSettings()
+    {
+        var client = await CreateClientWithSettingsAsync();
+
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+
+        Assert.Equal("claude-haiku-5-5", Assert.Single(_llm.Requests).Model);
+    }
+
+    [Fact]
+    public async Task Identify_FilesFromTwoFolders_Returns400WithoutCallingTheLlm()
+    {
+        var client = await CreateClientWithSettingsAsync();
+
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Path.Combine("Abba", "Waterloo.mp3")]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_llm.Requests);
+    }
+
+    [Fact]
+    public async Task Identify_PathOutsideTheLibrary_Returns400()
+    {
+        var client = await CreateClientWithSettingsAsync();
+
+        var response = await IdentifyAsync(client, [Path.Combine("..", "secret.mp3")]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_llm.Requests);
+    }
+
+    [Fact]
+    public async Task Identify_WithNoApiKeySaved_Returns400AskingForOne()
+    {
+        var client = await CreateClientWithSettingsAsync(apiKey: null);
+
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3")]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Contains("API key", problem.GetProperty("title").GetString());
+        Assert.Empty(_llm.Requests);
+    }
+
+    [Fact]
+    public async Task Identify_WhenTheLlmFails_Returns502WithTheReason()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Error = new LlmException(LlmErrorKind.RateLimited, "Fake", "Claude rate limit reached.");
+
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3")]);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Claude rate limit reached.", problem.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public void ResponseSchema_IsTheAgreedOutputFormat()
+    {
+        var expected = JsonNode.Parse("""
+            {
+              "type": "object",
+              "properties": {
+                "tracks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "File path": { "type": "string" },
+                      "Title": { "type": "string" },
+                      "Artist": { "type": "string" },
+                      "Album": { "type": "string" },
+                      "Album Artist": { "type": "string" },
+                      "Track number": { "type": "string" },
+                      "Year/Date": { "type": "string" },
+                      "Confidence": { "type": "number" }
+                    },
+                    "required": [ "File path", "Title", "Artist", "Album", "Album Artist", "Track number", "Year/Date", "Confidence" ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [ "tracks" ],
+              "additionalProperties": false
+            }
+            """);
+
+        var actual = JsonNode.Parse(LlmClientExtensions.CreateJsonSchema<LlmTrackList>().GetRawText());
+
+        Assert.True(JsonNode.DeepEquals(expected, actual), actual?.ToJsonString());
+    }
+
+    [Fact]
+    public void BuildUserPrompt_WithoutThePlaceholder_AddsThePathsAtTheEnd()
+    {
+        var prompt = TrackIdentifier.BuildUserPrompt("Name these songs.", [@"D:\Music\a.mp3", @"D:\Music\b.mp3"]);
+
+        Assert.Equal("Name these songs.\nD:\\Music\\a.mp3\nD:\\Music\\b.mp3", prompt);
+    }
+
+    /// <summary>Records each request and replies with <see cref="Reply"/>, or throws <see cref="Error"/>.</summary>
+    private sealed class FakeLlmClient : ILlmClient
+    {
+        public List<LlmRequest> Requests { get; } = [];
+        public string Reply { get; set; } = """{ "tracks": [] }""";
+        public LlmException? Error { get; set; }
+
+        public string ProviderName => "Fake";
+
+        public Task<LlmResponse> CompleteAsync(LlmRequest request, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(request);
+            if (Error is not null) throw Error;
+            return Task.FromResult(new LlmResponse
+            {
+                Text = Reply,
+                Model = request.Model ?? "fake-model",
+                StopReason = LlmStopReason.Completed,
+                Usage = new LlmUsage(1, 1),
+            });
+        }
+    }
+}

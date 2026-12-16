@@ -15,7 +15,7 @@ public sealed class SettingsRecord
 
     public ConnectionSettings Connection { get; set; } = new();
     public PromptSettings Prompt { get; set; } = new();
-    public PathSettings Paths { get; set; } = new();
+    public FileSystemSettings FileSystem { get; set; } = new();
 
     /// <summary>The API key, encrypted with ASP.NET Core Data Protection. Null when none is saved.</summary>
     public string? ProtectedApiKey { get; set; }

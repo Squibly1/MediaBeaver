@@ -1,0 +1,42 @@
+using System.ComponentModel.DataAnnotations;
+using MediaBeaver.Server.Services.Identify;
+using MediaBeaver.Server.Services.Llm;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MediaBeaver.Server.Controllers;
+
+/// <summary>Identifies music files with the LLM, for step 2 on the Organise page.</summary>
+[ApiController]
+[Route("api/[controller]")]
+public class IdentifyController(TrackIdentifier identifier) : ControllerBase
+{
+    /// <param name="LibraryPath">The library folder, e.g. D:\Music.</param>
+    /// <param name="RelativePaths">The ticked files in one folder, as paths from the library folder.</param>
+    /// <param name="Model">The model to use; leave out for the one in Settings.</param>
+    public sealed record IdentifyRequest([Required] string LibraryPath, [Required] IReadOnlyList<string> RelativePaths, string? Model);
+
+    /// <summary>
+    /// POST api/identify: sends one prompt for one folder's files and returns what the LLM identified.
+    /// The page calls this once per folder, so results appear folder by folder.
+    /// </summary>
+    [HttpPost]
+    [ProducesResponseType<IdentifyResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> Identify(IdentifyRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await identifier.IdentifyAsync(request.LibraryPath, request.RelativePaths, request.Model, cancellationToken));
+        }
+        catch (Exception ex) when (ex is ArgumentException or MissingApiKeyException)
+        {
+            return Problem(title: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+        catch (LlmException ex)
+        {
+            // The LLM, not this server, failed: 502, with the reason for the page to show.
+            return Problem(title: ex.Message, statusCode: StatusCodes.Status502BadGateway);
+        }
+    }
+}

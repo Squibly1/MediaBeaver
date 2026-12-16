@@ -1,4 +1,5 @@
 using MediaBeaver.Server.Data;
+using MediaBeaver.Server.Services.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -68,8 +69,11 @@ public sealed class MigrationTests : IDisposable
         var row = await db.Settings.SingleAsync(Ct);
         Assert.Equal("claude-opus-5-5", row.Connection.Model);
         Assert.Equal(4, row.Connection.MaxRetries);
-        Assert.False(row.Prompt.GroupFilesByFolder);
         Assert.Equal("sys", row.Prompt.SystemPrompt);
-        Assert.Equal("Band", row.Paths.DesiredStructure);
+        Assert.Equal("Band", row.FileSystem.NewLibraryStructure);
+        // Settings added since get their defaults, not blanks
+        Assert.Equal(FileSystemSettings.DefaultMusicFileExtensions, row.FileSystem.MusicFileExtensions);
+        Assert.True(row.FileSystem.CopyFiles);
+        Assert.True(row.FileSystem.OnlyShowMusicFiles);
     }
 }

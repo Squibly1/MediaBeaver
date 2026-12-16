@@ -71,6 +71,27 @@ public class ClaudeLlmClientTests
     }
 
     [Fact]
+    public async Task CompleteAsync_WithAConnection_SendsItsApiKeyInsteadOfTheConfiguredOne()
+    {
+        _http.RespondWithText("ok");
+        var client = CreateClient();
+
+        await client.CompleteAsync(LlmRequest.FromPrompt("Hi") with { Connection = new LlmConnection("settings-key", 0) }, Ct);
+
+        var headers = Assert.Single(_http.Requests).Headers.Values;
+        Assert.Contains(headers, h => h.Contains("settings-key"));
+        Assert.DoesNotContain(headers, h => h.Contains("test-key"));
+    }
+
+    [Fact]
+    public void LlmConnection_ToString_HidesTheApiKey()
+    {
+        var request = LlmRequest.FromPrompt("Hi") with { Connection = new LlmConnection("sk-secret", 2) };
+
+        Assert.DoesNotContain("sk-secret", request.ToString());
+    }
+
+    [Fact]
     public async Task CompleteAsync_RequestValuesOverrideConfiguredDefaults()
     {
         _http.RespondWithText("ok", model: "claude-sonnet-5-5");

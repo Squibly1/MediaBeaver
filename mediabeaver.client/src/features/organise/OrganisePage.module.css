@@ -34,6 +34,98 @@
   height: auto;
 }
 
+/*
+ * Result rows. A fixed height, so later the same file's row in each column lines up across the
+ * page. Text never wraps; TruncatedText cuts it off with "…" and a tooltip.
+ */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  min-width: 0;
+}
+
+.rowIcon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.row:has(.rowCheckbox) {
+  cursor: pointer;
+}
+
+/* The same size as the icons, so the checkbox, icon and text columns line up from row to row. */
+.rowCheckbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/*
+ * Files sit under their folder, indented one checkbox and gap, so each file's checkbox lines up
+ * with the folder icon and its icon lines up with the folder's name.
+ */
+.fileRow {
+  padding-left: 24px;
+}
+
+.musicIcon {
+  color: var(--accent);
+}
+
+/* Bold: the files are at this step now. */
+.rowText {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+/* A track's confidence score, coloured red to green by the page. Never cut off: the title gives way instead. */
+.confidence {
+  flex-shrink: 0;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The identify button's icon while the LLM is working. */
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.status {
+  padding: 8px 0;
+  color: var(--text-muted);
+}
+
+.error {
+  padding: 8px 0;
+  color: var(--error);
+}
+
 .empty {
   display: flex;
   flex-direction: column;

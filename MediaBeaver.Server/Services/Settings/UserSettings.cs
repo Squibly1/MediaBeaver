@@ -11,7 +11,7 @@ public sealed record UserSettings
 {
     [Required] public ConnectionSettings Connection { get; init; } = new();
     [Required] public PromptSettings Prompt { get; init; } = new();
-    [Required] public PathSettings Paths { get; init; } = new();
+    [Required] public FileSystemSettings FileSystem { get; init; } = new();
 }
 
 /// <summary>Which LLM to call and how.</summary>
@@ -67,12 +67,6 @@ public sealed record PromptSettings
 
     public const string DefaultUserPrompt = "File paths: " + FilePathsPlaceholder;
 
-    /// <summary>
-    /// Send files that share a folder together in one request, instead of one request per file.
-    /// Fewer requests means faster and cheaper identification.
-    /// </summary>
-    public bool GroupFilesByFolder { get; init; } = true;
-
     /// <summary>Sets the LLM's role and ground rules; sent as the system prompt.</summary>
     [Required, StringLength(20_000)]
     public string SystemPrompt { get; init; } = DefaultSystemPrompt;
@@ -82,12 +76,33 @@ public sealed record PromptSettings
     public string UserPrompt { get; init; } = DefaultUserPrompt;
 }
 
-/// <summary>How organised files are laid out. The library folders are chosen on the Organise page.</summary>
-public sealed record PathSettings
+/// <summary>Which files count as music, and how they're put into the new library. The library folders are chosen on the Organise page.</summary>
+public sealed record FileSystemSettings
 {
-    public const string DefaultStructure = @"{Band}\{Album}({Year})\{TrackNumber}{Title}";
+    public const string DefaultMusicFileExtensions = ".mp3, .flac, .m4a, .aac, .ogg, .opus, .wma, .wav, .aif, .aiff, .ape, .wv";
+    public const string DefaultNewLibraryStructure = @"{Band}\{Album}({Year})\{TrackNumber}{Title}";
 
-    /// <summary>Folder and file name pattern for organised files.</summary>
+    /// <summary>Extensions of the files treated as music, separated by commas.</summary>
     [Required, StringLength(500)]
-    public string DesiredStructure { get; init; } = DefaultStructure;
+    public string MusicFileExtensions { get; init; } = DefaultMusicFileExtensions;
+
+    /// <summary>True to list only files with <see cref="MusicFileExtensions"/> on the Organise page; false to list every file.</summary>
+    public bool OnlyShowMusicFiles { get; init; } = true;
+
+    /// <summary>
+    /// The extensions in <see cref="MusicFileExtensions"/> as a set, e.g. ".mp3", ".flac". Commas, semicolons
+    /// or spaces may separate them, and the leading dot is optional. Matching ignores case.
+    /// </summary>
+    public IReadOnlySet<string> ParseMusicFileExtensions() =>
+        MusicFileExtensions
+            .Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(e => e.StartsWith('.') ? e : "." + e)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>True to copy files into the new library and leave the originals; false to move them.</summary>
+    public bool CopyFiles { get; init; } = true;
+
+    /// <summary>Folder and file name pattern for files in the new library.</summary>
+    [Required, StringLength(500)]
+    public string NewLibraryStructure { get; init; } = DefaultNewLibraryStructure;
 }

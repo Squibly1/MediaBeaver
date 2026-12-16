@@ -24,8 +24,8 @@ public sealed class EfSettingsStoreTests : IDisposable
     private static UserSettings SampleSettings() => new()
     {
         Connection = new() { Model = "claude-sonnet-5-5", Effort = LlmReasoningEffort.High, MaxRetries = 4 },
-        Prompt = new() { GroupFilesByFolder = false, SystemPrompt = "You are a librarian.", UserPrompt = "Identify these." },
-        Paths = new() { DesiredStructure = "{Band}\\{Title}" },
+        Prompt = new() { SystemPrompt = "You are a librarian.", UserPrompt = "Identify these." },
+        FileSystem = new() { MusicFileExtensions = ".mp3", OnlyShowMusicFiles = false, CopyFiles = false, NewLibraryStructure = "{Band}\\{Title}" },
     };
 
     [Fact]

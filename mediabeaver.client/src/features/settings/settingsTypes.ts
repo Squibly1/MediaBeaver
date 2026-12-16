@@ -9,19 +9,24 @@ export interface ConnectionSettings {
 }
 
 export interface PromptSettings {
-  groupFilesByFolder: boolean
   systemPrompt: string
   userPrompt: string
 }
 
-export interface PathSettings {
-  desiredStructure: string
+export interface FileSystemSettings {
+  /** Extensions of the files treated as music, separated by commas. */
+  musicFileExtensions: string
+  /** True to list only music files on the Organise page; false to list every file. */
+  onlyShowMusicFiles: boolean
+  /** True to copy files into the new library and leave the originals; false to move them. */
+  copyFiles: boolean
+  newLibraryStructure: string
 }
 
 export interface UserSettings {
   connection: ConnectionSettings
   prompt: PromptSettings
-  paths: PathSettings
+  fileSystem: FileSystemSettings
 }
 
 /** GET/PUT api/settings reply. The API key itself is never sent to the browser. */

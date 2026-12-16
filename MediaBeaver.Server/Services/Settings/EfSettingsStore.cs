@@ -62,7 +62,7 @@ public sealed class EfSettingsStore(
 
         record.Connection = settings.Connection;
         record.Prompt = settings.Prompt;
-        record.Paths = settings.Paths;
+        record.FileSystem = settings.FileSystem;
         record.UpdatedAt = DateTimeOffset.UtcNow;
         record.ProtectedApiKey = newApiKey switch
         {
@@ -76,6 +76,6 @@ public sealed class EfSettingsStore(
     }
 
     private static SettingsSnapshot ToSnapshot(SettingsRecord record) => new(
-        new UserSettings { Connection = record.Connection, Prompt = record.Prompt, Paths = record.Paths },
+        new UserSettings { Connection = record.Connection, Prompt = record.Prompt, FileSystem = record.FileSystem },
         HasApiKey: record.ProtectedApiKey is not null);
 }

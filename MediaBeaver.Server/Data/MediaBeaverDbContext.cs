@@ -23,7 +23,7 @@ public sealed class MediaBeaverDbContext(DbContextOptions<MediaBeaverDbContext> 
             // Enums are stored by name ("Medium"), so the database stays readable and reordering the enum is safe.
             settings.ComplexProperty(s => s.Connection, c => c.Property(x => x.Effort).HasConversion<string>());
             settings.ComplexProperty(s => s.Prompt);
-            settings.ComplexProperty(s => s.Paths);
+            settings.ComplexProperty(s => s.FileSystem);
         });
     }
 
