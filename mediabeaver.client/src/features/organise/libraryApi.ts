@@ -1,6 +1,7 @@
 import { apiRequest } from '../../lib/apiClient'
+import type { IdentifiedTrack } from './identifyApi'
 
-// Mirrors MediaBeaver.Server/Services/Library/LibraryScanner.cs.
+// Mirrors MediaBeaver.Server/Services/Library/LibraryScanner.cs and Controllers/LibraryController.cs.
 
 export interface LibraryFile {
   /** The file's path from the library folder, e.g. ACDC\Back In Black\Hells Bells.mp3. */
@@ -19,6 +20,8 @@ export interface LibraryListing {
   files: LibraryFile[]
   /** True when the library has more files than the server's limit and only the first ones are listed. */
   truncated: boolean
+  /** What the LLM identified before for any of the files, so they needn't be sent again. */
+  identified: IdentifiedTrack[]
 }
 
 /** Lists every file in a library folder and its subfolders. */

@@ -49,28 +49,34 @@ export function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; 
 /**
  * A "Select all" row for the top of a list: ticks or unticks every path in it, and shows a dash
  * when only some are ticked. Its checkbox lines up with the list's folder and album checkboxes.
+ * `children` (buttons that act on the ticked rows, styled with styles.rowButton) sit at its right-hand end.
  */
 export function SelectAllRow({
   paths,
   selected,
   onChange,
+  children,
 }: {
   paths: readonly string[]
   selected: ReadonlySet<string>
   onChange: (paths: readonly string[], selected: boolean) => void
+  children?: ReactNode
 }) {
   const selectedCount = paths.filter((path) => selected.has(path)).length
   return (
-    <label className={`${styles.row} ${styles.selectAll}`}>
-      <RowCheckbox
-        checked={paths.length > 0 && selectedCount === paths.length}
-        indeterminate={selectedCount > 0 && selectedCount < paths.length}
-        onChange={(tick) => onChange(paths, tick)}
-      />
-      <span className={styles.selectAllText}>
-        Select all
-        {selectedCount > 0 && ` (${selectedCount} of ${paths.length})`}
-      </span>
-    </label>
+    <div className={`${styles.row} ${styles.selectAll}`}>
+      <label className={styles.selectAllLabel}>
+        <RowCheckbox
+          checked={paths.length > 0 && selectedCount === paths.length}
+          indeterminate={selectedCount > 0 && selectedCount < paths.length}
+          onChange={(tick) => onChange(paths, tick)}
+        />
+        <span className={styles.selectAllText}>
+          Select all
+          {selectedCount > 0 && ` (${selectedCount} of ${paths.length})`}
+        </span>
+      </label>
+      {children}
+    </div>
   )
 }

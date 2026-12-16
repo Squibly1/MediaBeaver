@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { Disc3, DiscAlbum, LoaderCircle, Music, Search, Sparkles, type LucideIcon } from 'lucide-react'
+import { Disc3, DiscAlbum, Eraser, LoaderCircle, Music, Search, Sparkles, type LucideIcon } from 'lucide-react'
 import { SelectField } from '../../../components/form/SelectField'
 import { IconButton } from '../../../components/ui/IconButton'
 import { StepHeading } from '../../../components/ui/StepHeading'
@@ -148,6 +148,7 @@ export function IdentifyResults() {
   const tracks = useOrganiseStore((s) => s.identifiedTracks)
   const unidentified = useOrganiseStore((s) => s.unidentifiedFiles)
   const errors = useOrganiseStore((s) => s.identifyErrors)
+  const forgetError = useOrganiseStore((s) => s.forgetError)
   const selectedTracks = useOrganiseStore((s) => s.selectedTracks)
   const setTracksSelected = useOrganiseStore((s) => s.setTracksSelected)
   const albums = useMemo(() => groupByAlbum(tracks), [tracks])
@@ -171,7 +172,9 @@ export function IdentifyResults() {
       )}
       {albums.length > 0 && (
         <>
-          <SelectAllRow paths={allPaths} selected={selectedTracks} onChange={setTracksSelected} />
+          <SelectAllRow paths={allPaths} selected={selectedTracks} onChange={setTracksSelected}>
+            <ForgetButton />
+          </SelectAllRow>
           <ul className={styles.rows} aria-label="Identified tracks">
             {albums.map((album) => (
               <li key={album.key}>
@@ -197,6 +200,11 @@ export function IdentifyResults() {
           </ul>
         </>
       )}
+      {forgetError && (
+        <p className={styles.error} role="alert">
+          Couldn't forget the tracks: {forgetError}
+        </p>
+      )}
       {errors.map((error) => (
         <p key={error.folder} className={styles.error} role="alert">
           Couldn't identify {error.folder}: {error.message}
@@ -212,6 +220,37 @@ export function IdentifyResults() {
         <p className={styles.status}>The LLM didn't return any tracks.</p>
       )}
     </>
+  )
+}
+
+/**
+ * Forgets what the LLM identified for the ticked tracks, so the next time they're identified they're
+ * sent to the LLM again. Until then, the server remembers each track and answers without asking it.
+ */
+function ForgetButton() {
+  const count = useOrganiseStore((s) => s.selectedTracks.size)
+  const forgetting = useOrganiseStore((s) => s.forgetting)
+  const identifying = useOrganiseStore((s) => s.identifyStatus === 'identifying')
+  const forgetSelected = useOrganiseStore((s) => s.forgetSelected)
+
+  const label = forgetting
+    ? 'Forgetting the tracks…'
+    : identifying
+      ? 'Tracks can be forgotten once identifying is finished'
+      : count === 0
+        ? 'Tick tracks to forget what the LLM identified for them'
+        : `Forget the ${count} ticked ${count === 1 ? 'track' : 'tracks'}, so the LLM identifies ${count === 1 ? 'it' : 'them'} again next time`
+
+  return (
+    <IconButton
+      label={label}
+      className={styles.rowButton}
+      icon={
+        forgetting ? <LoaderCircle size={16} className={styles.spin} aria-hidden /> : <Eraser size={16} aria-hidden />
+      }
+      disabled={forgetting || identifying || count === 0}
+      onClick={() => void forgetSelected()}
+    />
   )
 }
 

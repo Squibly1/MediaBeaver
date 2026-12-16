@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { identifyFiles, type IdentifiedTrack } from './identifyApi'
+import { forgetIdentifiedTracks, identifyFiles, type IdentifiedTrack } from './identifyApi'
 import { fetchLibraryFiles, type LibraryFile } from './libraryApi'
 import { organiseFiles, type OrganisedFile } from './organiseApi'
 
@@ -38,12 +38,19 @@ interface OrganiseState {
   identifyStatus: IdentifyStatus
   /** Folders sent, and folders answered (or failed), so far. */
   identifyProgress: { done: number; total: number }
-  /** What the LLM identified, from every run since the library folder was chosen. */
+  /**
+   * What the LLM identified: what it identified before for the library's files (remembered by the server),
+   * plus every run since the library folder was chosen.
+   */
   identifiedTracks: IdentifiedTrack[]
   /** Files the LLM left out of its replies, by relative path. */
   unidentifiedFiles: string[]
   /** Folders whose prompt failed, and why. */
   identifyErrors: IdentifyError[]
+  /** Step 2: forgetting the ticked tracks. */
+  forgetting: boolean
+  /** Why forgetting failed, if it did. */
+  forgetError: string | null
   /** Step 3: where organised files go. */
   newLibraryPath: string
   /** Step 3: organising the ticked tracks into the new library. */
@@ -68,6 +75,11 @@ interface OrganiseState {
   setModel: (value: string) => void
   /** Sends the ticked files to the LLM, one prompt per folder, adding to the earlier results. */
   identifySelected: () => Promise<void>
+  /**
+   * Forgets what the LLM identified for the ticked tracks, so they're sent to the LLM the next time
+   * they're identified. They leave the Identify column, and their library files are no longer greyed out.
+   */
+  forgetSelected: () => Promise<void>
   setNewLibraryPath: (value: string) => void
   /**
    * Copies or moves the ticked tracks into the new library, writing their identified details into
@@ -90,6 +102,7 @@ const noIdentifyResults = {
   identifiedTracks: [],
   unidentifiedFiles: [],
   identifyErrors: [],
+  forgetError: null,
   selectedTracks: new Set<string>(),
 } satisfies Partial<OrganiseState>
 
@@ -133,6 +146,7 @@ export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
   selectedFiles: new Set(),
   model: null,
   ...noIdentifyResults,
+  forgetting: false,
   newLibraryPath: '',
   ...noOrganiseResults,
   columnSizes: [1 / 3, 1 / 3, 1 / 3],
@@ -155,9 +169,16 @@ export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
     const controller = new AbortController()
     scanInProgress = controller
     fetchLibraryFiles(value, controller.signal).then(
-      ({ files, truncated }) => {
+      ({ files, truncated, identified }) => {
         if (controller.signal.aborted) return
-        set({ scanStatus: 'ready', libraryFiles: files, libraryTruncated: truncated })
+        // Files the LLM identified before go straight into step 2, without asking it again.
+        set({
+          scanStatus: 'ready',
+          libraryFiles: files,
+          libraryTruncated: truncated,
+          identifiedTracks: identified,
+          identifyStatus: identified.length > 0 ? 'done' : 'idle',
+        })
       },
       (error: unknown) => {
         if (controller.signal.aborted) return // replaced by a newer scan
@@ -214,6 +235,35 @@ export const useOrganiseStore = create<OrganiseState>()((set, get) => ({
     await Promise.all(Array.from({ length: Math.min(FOLDERS_AT_ONCE, folders.length) }, work))
 
     if (!controller.signal.aborted) set({ identifyStatus: 'done' })
+  },
+
+  forgetSelected: async () => {
+    const { selectedTracks, identifyStatus, forgetting } = get()
+    const paths = [...selectedTracks]
+    // Not while identifying, as a reply arriving afterwards would put the tracks back.
+    if (paths.length === 0 || identifyStatus === 'identifying' || forgetting) return
+
+    set({ forgetting: true, forgetError: null })
+    try {
+      await forgetIdentifiedTracks(paths)
+    } catch (error) {
+      set({ forgetting: false, forgetError: error instanceof Error ? error.message : 'Something went wrong' })
+      return
+    }
+
+    const forgotten = new Set(paths)
+    set((s) => {
+      const identifiedTracks = s.identifiedTracks.filter((track) => !forgotten.has(track.relativePath))
+      const nothingToShow =
+        identifiedTracks.length === 0 && s.identifyErrors.length === 0 && s.unidentifiedFiles.length === 0
+      return {
+        forgetting: false,
+        identifiedTracks,
+        selectedTracks: withTicks(s.selectedTracks, paths, false),
+        // With nothing left, step 2 goes back to explaining what to do.
+        ...(nothingToShow && s.identifyStatus === 'done' ? { identifyStatus: 'idle' as const } : {}),
+      }
+    })
   },
 
   // The results are paths in the new library folder, so they no longer apply once it changes.

@@ -55,9 +55,10 @@ public sealed class MissingApiKeyException() : Exception("Add your API key on th
 
 /// <summary>
 /// Identifies music files from their paths by asking the LLM, using the prompts, model and
-/// connection saved on the Settings page.
+/// connection saved on the Settings page. What the LLM identifies is remembered, so each file is only
+/// sent once: after that it's answered from the database, until it's forgotten.
 /// </summary>
-public sealed class TrackIdentifier(ILlmClient llm, ISettingsStore settingsStore)
+public sealed class TrackIdentifier(ILlmClient llm, ISettingsStore settingsStore, IdentifiedTrackStore store)
 {
     /// <summary>More than this many files in one request is almost certainly a mistake, and the reply would get cut off.</summary>
     public const int MaxFilesPerRequest = 500;
@@ -70,14 +71,24 @@ public sealed class TrackIdentifier(ILlmClient llm, ISettingsStore settingsStore
     /// <param name="relativePaths">The chosen files, as paths from the library folder.</param>
     /// <param name="model">The model chosen on the Organise page; null for the one in Settings.</param>
     /// <exception cref="ArgumentException">The paths are missing, outside the library, or in more than one folder.</exception>
-    /// <exception cref="MissingApiKeyException">No API key is saved.</exception>
+    /// <exception cref="MissingApiKeyException">No API key is saved, and some of the files aren't remembered.</exception>
     /// <exception cref="LlmException">The LLM request failed or its reply couldn't be read.</exception>
     public async Task<IdentifyResult> IdentifyAsync(
         string libraryPath, IReadOnlyList<string> relativePaths, string? model, CancellationToken cancellationToken = default)
     {
         var paths = ResolvePaths(libraryPath, relativePaths);
-
         var settings = (await settingsStore.GetAsync(cancellationToken)).Settings;
+        var chosenModel = string.IsNullOrWhiteSpace(model) ? settings.Connection.Model : model;
+
+        // Files identified before are answered from the database; only the rest go to the LLM.
+        var remembered = new List<IdentifiedTrack>();
+        foreach (var (key, track) in await store.FindAsync(paths.Keys, cancellationToken))
+        {
+            remembered.Add(track with { RelativePath = paths[key] });
+            paths.Remove(key);
+        }
+        if (paths.Count == 0) return new IdentifyResult(chosenModel, remembered, []);
+
         var apiKey = await settingsStore.GetApiKeyAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(apiKey)) throw new MissingApiKeyException();
 
@@ -85,13 +96,15 @@ public sealed class TrackIdentifier(ILlmClient llm, ISettingsStore settingsStore
         {
             SystemPrompt = settings.Prompt.SystemPrompt,
             Messages = [LlmMessage.User(BuildUserPrompt(settings.Prompt.UserPrompt, paths.Keys))],
-            Model = string.IsNullOrWhiteSpace(model) ? settings.Connection.Model : model,
+            Model = chosenModel,
             ReasoningEffort = settings.Connection.Effort,
             Connection = new LlmConnection(apiKey, settings.Connection.MaxRetries),
         };
         var reply = await llm.CompleteJsonAsync<LlmTrackList>(request, cancellationToken);
 
-        return MatchReply(reply, paths, request.Model);
+        var result = MatchReply(reply, paths, chosenModel);
+        await store.SaveAsync(result.Tracks, chosenModel, cancellationToken);
+        return result with { Tracks = [.. remembered, .. result.Tracks] };
     }
 
     /// <summary>

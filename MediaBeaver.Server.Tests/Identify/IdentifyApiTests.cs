@@ -169,6 +169,113 @@ public sealed class IdentifyApiTests : IDisposable
         Assert.Equal("Claude rate limit reached.", problem.GetProperty("title").GetString());
     }
 
+    private string Reply(params (string Path, string Title)[] tracks) =>
+        $$"""{ "tracks": [ {{string.Join(", ", tracks.Select((t, i) => TrackJson(t.Path, t.Title, $"{i + 1}", 0.9)))}} ] }""";
+
+    private static string[] Titles(JsonElement result) =>
+        [.. result.GetProperty("tracks").EnumerateArray().Select(t => t.GetProperty("title").GetString()!).Order()];
+
+    [Fact]
+    public async Task Identify_AFileIdentifiedBefore_IsAnsweredWithoutAskingTheLlm()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+
+        // Asked again, in a different case: Windows paths ignore case
+        var response = await IdentifyAsync(client, [Album("01 HELLS BELLS.mp3")]);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Single(_llm.Requests);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var track = Assert.Single(json.GetProperty("tracks").EnumerateArray());
+        Assert.Equal(Album("01 HELLS BELLS.mp3"), track.GetProperty("relativePath").GetString()); // as the page sent it
+        Assert.Equal("Hells Bells", track.GetProperty("title").GetString());
+        Assert.Equal("10", track.GetProperty("trackTotal").GetString());
+        Assert.Equal("Hard Rock", track.GetProperty("genre").GetString());
+        Assert.Equal(0.9, track.GetProperty("confidence").GetDouble());
+    }
+
+    [Fact]
+    public async Task Identify_SomeFilesIdentifiedBefore_SendsOnlyTheOthers()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+        _llm.Reply = Reply((Album("02 Shoot to Thrill.mp3"), "Shoot to Thrill"));
+
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")]);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("Identify these: \n" + Album("02 Shoot to Thrill.mp3"), _llm.Requests[^1].Messages[0].Content);
+        Assert.Equal(["Hells Bells", "Shoot to Thrill"], Titles(await response.Content.ReadFromJsonAsync<JsonElement>(Ct)));
+    }
+
+    [Fact]
+    public async Task Identify_EveryFileIdentifiedBefore_NeedsNoApiKey()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+        client = await CreateClientWithSettingsAsync(apiKey: ""); // removes the saved key
+
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3")]);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Single(_llm.Requests);
+    }
+
+    [Fact]
+    public async Task Identify_FilesTheLlmLeftOut_AreSentAgainNextTime()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")])).EnsureSuccessStatusCode();
+
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")])).EnsureSuccessStatusCode();
+
+        Assert.Equal("Identify these: \n" + Album("02 Shoot to Thrill.mp3"), _llm.Requests[^1].Messages[0].Content);
+    }
+
+    [Fact]
+    public async Task Forget_ForgetsTheFiles_SoTheyAreSentToTheLlmAgain()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"), (Album("02 Shoot to Thrill.mp3"), "Shoot to Thrill"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")])).EnsureSuccessStatusCode();
+
+        var forget = await client.PostAsJsonAsync("/api/identify/forget",
+            new { relativePaths = new[] { Album("01 hells bells.mp3"), Album("Never identified.mp3") } }, Ct);
+
+        forget.EnsureSuccessStatusCode();
+        Assert.Equal(1, (await forget.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("forgotten").GetInt32());
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells (again)"));
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")]);
+        Assert.Equal(2, _llm.Requests.Count);
+        Assert.Equal("Identify these: \n" + Album("01 Hells Bells.mp3"), _llm.Requests[^1].Messages[0].Content);
+        Assert.Equal(["Hells Bells (again)", "Shoot to Thrill"], Titles(await response.Content.ReadFromJsonAsync<JsonElement>(Ct)));
+    }
+
+    [Fact]
+    public async Task LibraryFiles_IncludeWhatTheLlmIdentifiedBefore()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        foreach (var name in new[] { "01 Hells Bells.mp3", "02 Shoot to Thrill.mp3" })
+        {
+            Directory.CreateDirectory(Path.Combine(_library, Album("")));
+            await File.WriteAllBytesAsync(Path.Combine(_library, Album(name)), [], Ct);
+        }
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+
+        var json = await client.GetFromJsonAsync<JsonElement>($"/api/library/files?path={Uri.EscapeDataString(_library)}", Ct);
+
+        Assert.Equal(2, json.GetProperty("files").GetArrayLength());
+        var track = Assert.Single(json.GetProperty("identified").EnumerateArray());
+        Assert.Equal(Album("01 Hells Bells.mp3"), track.GetProperty("relativePath").GetString());
+        Assert.Equal("Hells Bells", track.GetProperty("title").GetString());
+    }
+
     [Fact]
     public void ResponseSchema_IsTheAgreedOutputFormat()
     {

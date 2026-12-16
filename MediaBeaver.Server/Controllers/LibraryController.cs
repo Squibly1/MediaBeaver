@@ -1,3 +1,4 @@
+using MediaBeaver.Server.Services.Identify;
 using MediaBeaver.Server.Services.Library;
 using MediaBeaver.Server.Services.Settings;
 using Microsoft.AspNetCore.Mvc;
@@ -7,14 +8,22 @@ namespace MediaBeaver.Server.Controllers;
 /// <summary>Reads the user's music library, for step 1 on the Organise page.</summary>
 [ApiController]
 [Route("api/[controller]")]
-public class LibraryController(ISettingsStore settingsStore) : ControllerBase
+public class LibraryController(ISettingsStore settingsStore, IdentifiedTrackStore identifiedTracks) : ControllerBase
 {
+    /// <param name="Path">The library folder, as a full path.</param>
+    /// <param name="Files">Sorted by folder, then by name, so each folder's files are together.</param>
+    /// <param name="Truncated">True when only the first <see cref="LibraryScanner.MaxFiles"/> files are listed.</param>
+    /// <param name="Identified">What the LLM identified before for any of the files, so they needn't be sent again.</param>
+    public sealed record LibraryContents(
+        string Path, IReadOnlyList<LibraryFile> Files, bool Truncated, IReadOnlyList<IdentifiedTrack> Identified);
+
     /// <summary>
     /// GET api/library/files?path=D:\Music: the files in the folder and its subfolders, as relative paths.
     /// With "Show music files only" on in Settings, only files with the music file extensions are listed.
+    /// Files the LLM identified before come with what it identified.
     /// </summary>
     [HttpGet("files")]
-    [ProducesResponseType<LibraryListing>(StatusCodes.Status200OK)]
+    [ProducesResponseType<LibraryContents>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -29,7 +38,8 @@ public class LibraryController(ISettingsStore settingsStore) : ControllerBase
             var listing = await Task.Run(
                 () => LibraryScanner.Scan(path, musicExtensions, fileSystem.OnlyShowMusicFiles, cancellationToken),
                 cancellationToken);
-            return Ok(listing);
+            var identified = await identifiedTracks.FindAsync(listing.Files.Select(f => f.RelativePath), cancellationToken);
+            return Ok(new LibraryContents(listing.Path, listing.Files, listing.Truncated, [.. identified.Values]));
         }
         catch (DirectoryNotFoundException ex)
         {

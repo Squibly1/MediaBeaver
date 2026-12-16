@@ -91,6 +91,27 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* Takes the row's free width, so clicking anywhere left of its buttons ticks the box. */
+.selectAllLabel {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  cursor: pointer;
+}
+
+/*
+ * An icon button in the "Select all" row, smaller than the ones beside the fields so it fits the row,
+ * with its right edge on the column's right edge. Two classes, so it beats IconButton's own size.
+ */
+.selectAll .rowButton {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
 .selectAllText {
   font-size: 13px;
   color: var(--text-muted);

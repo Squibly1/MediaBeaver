@@ -44,3 +44,13 @@ export const identifyFiles = (
     body: JSON.stringify({ libraryPath, relativePaths, model }),
     signal,
   })
+
+/**
+ * Forgets what the LLM identified for the files, so the next time they're identified they're sent to
+ * the LLM again rather than answered from what was remembered.
+ */
+export const forgetIdentifiedTracks = (relativePaths: string[]) =>
+  apiRequest<{ forgotten: number }>('/api/identify/forget', {
+    method: 'POST',
+    body: JSON.stringify({ relativePaths }),
+  })

@@ -8,16 +8,23 @@ namespace MediaBeaver.Server.Controllers;
 /// <summary>Identifies music files with the LLM, for step 2 on the Organise page.</summary>
 [ApiController]
 [Route("api/[controller]")]
-public class IdentifyController(TrackIdentifier identifier) : ControllerBase
+public class IdentifyController(TrackIdentifier identifier, IdentifiedTrackStore store) : ControllerBase
 {
     /// <param name="LibraryPath">The library folder, e.g. D:\Music.</param>
     /// <param name="RelativePaths">The ticked files in one folder, as paths from the library folder.</param>
     /// <param name="Model">The model to use; leave out for the one in Settings.</param>
     public sealed record IdentifyRequest([Required] string LibraryPath, [Required] IReadOnlyList<string> RelativePaths, string? Model);
 
+    /// <param name="RelativePaths">The files to forget, as paths from the library folder.</param>
+    public sealed record ForgetRequest([Required] IReadOnlyList<string> RelativePaths);
+
+    /// <param name="Forgotten">How many of the files were remembered, and now aren't.</param>
+    public sealed record ForgetResult(int Forgotten);
+
     /// <summary>
     /// POST api/identify: sends one prompt for one folder's files and returns what the LLM identified.
-    /// The page calls this once per folder, so results appear folder by folder.
+    /// The page calls this once per folder, so results appear folder by folder. Files identified before
+    /// are answered from the database instead, without asking the LLM.
     /// </summary>
     [HttpPost]
     [ProducesResponseType<IdentifyResult>(StatusCodes.Status200OK)]
@@ -39,4 +46,14 @@ public class IdentifyController(TrackIdentifier identifier) : ControllerBase
             return Problem(title: ex.Message, statusCode: StatusCodes.Status502BadGateway);
         }
     }
+
+    /// <summary>
+    /// POST api/identify/forget: forgets what the LLM identified for the files, so the next time
+    /// they're identified they're sent to the LLM again.
+    /// </summary>
+    [HttpPost("forget")]
+    [ProducesResponseType<ForgetResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Forget(ForgetRequest request, CancellationToken cancellationToken) =>
+        Ok(new ForgetResult(await store.ForgetAsync(request.RelativePaths, cancellationToken)));
 }

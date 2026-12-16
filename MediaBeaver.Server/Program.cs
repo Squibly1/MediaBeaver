@@ -16,6 +16,8 @@ builder.Services.AddLlmClient(builder.Configuration);
 builder.Services.AddMediaBeaverDatabase(builder.Configuration);
 // User settings from the Settings page, kept in the database (API key encrypted)
 builder.Services.AddSettingsStore(builder.Configuration);
+// Remembers what the LLM identified, so each file is only sent once
+builder.Services.AddScoped<IdentifiedTrackStore>();
 // Identifies music files with the LLM, using the prompts and connection from Settings
 builder.Services.AddScoped<TrackIdentifier>();
 // Copies or moves identified files into the new library and writes their tags

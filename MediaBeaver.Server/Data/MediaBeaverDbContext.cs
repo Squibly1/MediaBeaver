@@ -12,6 +12,7 @@ namespace MediaBeaver.Server.Data;
 public sealed class MediaBeaverDbContext(DbContextOptions<MediaBeaverDbContext> options) : DbContext(options)
 {
     public DbSet<SettingsRecord> Settings => Set<SettingsRecord>();
+    public DbSet<IdentifiedTrackRecord> IdentifiedTracks => Set<IdentifiedTrackRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +25,14 @@ public sealed class MediaBeaverDbContext(DbContextOptions<MediaBeaverDbContext> 
             settings.ComplexProperty(s => s.Connection, c => c.Property(x => x.Effort).HasConversion<string>());
             settings.ComplexProperty(s => s.Prompt);
             settings.ComplexProperty(s => s.FileSystem);
+        });
+
+        modelBuilder.Entity<IdentifiedTrackRecord>(track =>
+        {
+            track.ToTable("IdentifiedTracks");
+            track.HasKey(t => t.RelativePath);
+            // Windows paths ignore case, so ACDC\Hells Bells.mp3 and acdc\hells bells.mp3 are the same file.
+            track.Property(t => t.RelativePath).UseCollation("NOCASE");
         });
     }
 
