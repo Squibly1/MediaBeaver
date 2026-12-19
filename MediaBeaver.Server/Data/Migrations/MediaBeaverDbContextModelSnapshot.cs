@@ -116,9 +116,6 @@ namespace MediaBeaver.Server.Data.Migrations
                             b1.Property<bool>("ClearMetadataTags")
                                 .HasColumnType("INTEGER");
 
-                            b1.Property<bool>("CopyFiles")
-                                .HasColumnType("INTEGER");
-
                             b1.Property<string>("MultiDiscLibraryStructure")
                                 .IsRequired()
                                 .HasMaxLength(500)
@@ -135,6 +132,9 @@ namespace MediaBeaver.Server.Data.Migrations
                                 .HasColumnType("TEXT");
 
                             b1.Property<bool>("OnlyShowMusicFiles")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<bool>("OverwriteFiles")
                                 .HasColumnType("INTEGER");
                         });
 

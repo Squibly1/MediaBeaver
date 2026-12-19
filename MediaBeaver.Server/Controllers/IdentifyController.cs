@@ -12,8 +12,9 @@ public class IdentifyController(TrackIdentifier identifier, IdentifiedTrackStore
 {
     /// <param name="LibraryPath">The library folder, e.g. D:\Music.</param>
     /// <param name="RelativePaths">The ticked files in one folder, as paths from the library folder.</param>
-    /// <param name="Model">The model to use; leave out for the one in Settings.</param>
-    public sealed record IdentifyRequest([Required] string LibraryPath, [Required] IReadOnlyList<string> RelativePaths, string? Model);
+    /// <param name="Refresh">True to send every file to the LLM again, replacing what it identified before.</param>
+    public sealed record IdentifyRequest(
+        [Required] string LibraryPath, [Required] IReadOnlyList<string> RelativePaths, bool Refresh = false);
 
     /// <param name="RelativePaths">The files to forget, as paths from the library folder.</param>
     public sealed record ForgetRequest([Required] IReadOnlyList<string> RelativePaths);
@@ -24,7 +25,7 @@ public class IdentifyController(TrackIdentifier identifier, IdentifiedTrackStore
     /// <summary>
     /// POST api/identify: sends one prompt for one folder's files and returns what the LLM identified.
     /// The page calls this once per folder, so results appear folder by folder. Files identified before
-    /// are answered from the database instead, without asking the LLM.
+    /// are answered from the database instead, without asking the LLM, unless Refresh is set.
     /// </summary>
     [HttpPost]
     [ProducesResponseType<IdentifyResult>(StatusCodes.Status200OK)]
@@ -34,7 +35,8 @@ public class IdentifyController(TrackIdentifier identifier, IdentifiedTrackStore
     {
         try
         {
-            return Ok(await identifier.IdentifyAsync(request.LibraryPath, request.RelativePaths, request.Model, cancellationToken));
+            return Ok(await identifier.IdentifyAsync(
+                request.LibraryPath, request.RelativePaths, request.Refresh, cancellationToken));
         }
         catch (Exception ex) when (ex is ArgumentException or MissingApiKeyException)
         {

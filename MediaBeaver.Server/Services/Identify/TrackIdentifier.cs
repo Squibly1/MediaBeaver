@@ -69,20 +69,23 @@ public sealed class TrackIdentifier(ILlmClient llm, ISettingsStore settingsStore
     /// </summary>
     /// <param name="libraryPath">The library folder chosen on the Organise page.</param>
     /// <param name="relativePaths">The chosen files, as paths from the library folder.</param>
-    /// <param name="model">The model chosen on the Organise page; null for the one in Settings.</param>
+    /// <param name="refresh">True to send every file to the LLM, replacing what it identified for them before.</param>
     /// <exception cref="ArgumentException">The paths are missing, outside the library, or in more than one folder.</exception>
     /// <exception cref="MissingApiKeyException">No API key is saved, and some of the files aren't remembered.</exception>
     /// <exception cref="LlmException">The LLM request failed or its reply couldn't be read.</exception>
     public async Task<IdentifyResult> IdentifyAsync(
-        string libraryPath, IReadOnlyList<string> relativePaths, string? model, CancellationToken cancellationToken = default)
+        string libraryPath, IReadOnlyList<string> relativePaths, bool refresh = false,
+        CancellationToken cancellationToken = default)
     {
         var paths = ResolvePaths(libraryPath, relativePaths);
         var settings = (await settingsStore.GetAsync(cancellationToken)).Settings;
-        var chosenModel = string.IsNullOrWhiteSpace(model) ? settings.Connection.Model : model;
+        // Always the model chosen in Settings: it can only be changed there.
+        var chosenModel = settings.Connection.Model;
 
-        // Files identified before are answered from the database; only the rest go to the LLM.
+        // Files identified before are answered from the database; only the rest go to the LLM. A refresh sends them all.
         var remembered = new List<IdentifiedTrack>();
-        foreach (var (key, track) in await store.FindAsync(paths.Keys, cancellationToken))
+        var found = refresh ? new Dictionary<string, IdentifiedTrack>() : await store.FindAsync(paths.Keys, cancellationToken);
+        foreach (var (key, track) in found)
         {
             remembered.Add(track with { RelativePath = paths[key] });
             paths.Remove(key);

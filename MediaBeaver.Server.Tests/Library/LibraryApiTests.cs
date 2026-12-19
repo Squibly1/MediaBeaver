@@ -77,7 +77,7 @@ public sealed class LibraryApiTests : IDisposable
         {
             connection = new { model = "claude-haiku-5-5", effort = "Medium", maxRetries = 2 },
             prompt = new { systemPrompt = "sys", userPrompt = "user" },
-            fileSystem = new { musicFileExtensions = ".mp3", onlyShowMusicFiles = false, copyFiles = true, newLibraryStructure = "{Band}" },
+            fileSystem = new { musicFileExtensions = ".mp3", onlyShowMusicFiles = false, newLibraryStructure = "{Band}" },
         };
         (await client.PutAsJsonAsync("/api/settings", new { settings }, Ct)).EnsureSuccessStatusCode();
 

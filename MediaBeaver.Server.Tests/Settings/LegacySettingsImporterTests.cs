@@ -54,7 +54,6 @@ public sealed class LegacySettingsImporterTests : IDisposable
         Assert.Equal(LlmReasoningEffort.High, settings.Connection.Effort);
         Assert.Equal("Old system prompt", settings.Prompt.SystemPrompt);
         Assert.Equal("{Band}\\{Title}", settings.FileSystem.NewLibraryStructure);
-        Assert.False(settings.FileSystem.CopyFiles);
         Assert.True(File.Exists(LegacyPath)); // the old file is left in place
     }
 

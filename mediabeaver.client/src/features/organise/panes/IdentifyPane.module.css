@@ -10,3 +10,10 @@
 .discTrackRow {
   padding-left: 48px;
 }
+
+/* A track that would go to the same place in the new library as another. Stays red even when the row is greyed. */
+.clash {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--error);
+}

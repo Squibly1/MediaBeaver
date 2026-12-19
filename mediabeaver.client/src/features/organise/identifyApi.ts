@@ -32,16 +32,19 @@ export interface IdentifyResult {
   unidentified: string[]
 }
 
-/** Identifies one folder's files: the server sends them to the LLM in a single prompt. */
+/**
+ * Identifies one folder's files: the server sends them to the LLM in a single prompt, with the model chosen in Settings. With `refresh`, files it
+ * identified before are sent again too, rather than answered from what the server remembers.
+ */
 export const identifyFiles = (
   libraryPath: string,
   relativePaths: string[],
-  model: string | null,
+  refresh: boolean,
   signal?: AbortSignal,
 ) =>
   apiRequest<IdentifyResult>('/api/identify', {
     method: 'POST',
-    body: JSON.stringify({ libraryPath, relativePaths, model }),
+    body: JSON.stringify({ libraryPath, relativePaths, refresh }),
     signal,
   })
 

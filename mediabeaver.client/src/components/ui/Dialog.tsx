@@ -9,6 +9,8 @@ interface DialogProps {
   children: ReactNode
   /** Buttons along the bottom. */
   footer?: ReactNode
+  /** small suits a short message, such as a confirmation. */
+  size?: 'default' | 'small'
 }
 
 /**
@@ -16,7 +18,7 @@ interface DialogProps {
  * browser's <dialog>, which keeps keyboard focus inside it and makes the page behind inert.
  * Mark the control that should get focus first with data-autofocus.
  */
-export function Dialog({ title, onClose, children, footer }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, size = 'default' }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -31,7 +33,7 @@ export function Dialog({ title, onClose, children, footer }: DialogProps) {
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={`${styles.dialog} ${size === 'small' ? styles.small : ''}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault() // Escape: let the parent decide, by unmounting

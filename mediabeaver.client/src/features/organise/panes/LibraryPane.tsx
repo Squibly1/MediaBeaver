@@ -1,16 +1,11 @@
 import { useMemo } from 'react'
-import {
-  File as PlainFile, // renamed so it doesn't hide the browser's File type
-  FileMusic,
-  Folder,
-  ListMusic,
-} from 'lucide-react'
+import { ListMusic } from 'lucide-react'
 import { StepHeading } from '../../../components/ui/StepHeading'
-import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { FolderPathField } from '../../folders/FolderPathField'
-import type { LibraryFile } from '../libraryApi'
 import { useOrganiseStore } from '../organiseStore'
-import { EmptyState, RowCheckbox, SelectAllRow } from './paneParts'
+import { FolderFileList } from './FolderFileList'
+import { DeleteButton, EmptyState, ProblemsButton, RefreshButton, RowStatus, SelectAllRow } from './paneParts'
+import { usePeriodicRefresh } from './usePeriodicRefresh'
 import styles from './panes.module.css'
 
 /* Step 1: choose the library folder, then tick the files to work on. */
@@ -33,17 +28,6 @@ export function LibraryHeader() {
   )
 }
 
-/** Splits the files into one group per folder. The server sorts by folder, so each folder's files arrive together. */
-function groupByFolder(files: readonly LibraryFile[]) {
-  const groups: { folder: string; files: LibraryFile[] }[] = []
-  for (const file of files) {
-    const last = groups.at(-1)
-    if (last?.folder === file.folder) last.files.push(file)
-    else groups.push({ folder: file.folder, files: [file] })
-  }
-  return groups
-}
-
 /**
  * Step 1's results: a row for each folder, with the files in it indented below. Bold, as the
  * files are at this step now; greyed out once identified, as they've moved on to step 2. Tick
@@ -56,86 +40,88 @@ export function LibraryFileList() {
   const scanError = useOrganiseStore((s) => s.scanError)
   const selectedFiles = useOrganiseStore((s) => s.selectedFiles)
   const setFilesSelected = useOrganiseStore((s) => s.setFilesSelected)
-  const folders = useMemo(() => groupByFolder(files), [files])
+  const libraryPath = useOrganiseStore((s) => s.libraryPath)
+  const refreshLibrary = useOrganiseStore((s) => s.refreshLibrary)
+  const deleting = useOrganiseStore((s) => s.deletingLibraryFiles)
+  const organising = useOrganiseStore((s) => s.organiseStatus === 'organising')
+  const deleteLibrarySelected = useOrganiseStore((s) => s.deleteLibrarySelected)
   const allPaths = useMemo(() => files.map((file) => file.relativePath), [files])
   const identifiedTracks = useOrganiseStore((s) => s.identifiedTracks)
   const identified = useMemo(() => new Set(identifiedTracks.map((track) => track.relativePath)), [identifiedTracks])
+  usePeriodicRefresh(scanStatus === 'ready' ? libraryPath : '', refreshLibrary)
+
+  // The "Select all" row is always there; with no files listed, its checkbox and buttons are disabled.
+  const header = (
+    <SelectAllRow
+      paths={allPaths}
+      selected={selectedFiles}
+      onChange={setFilesSelected}
+      itemName={scanStatus === 'ready' ? 'file' : undefined}
+      truncated={truncated}
+    >
+      {deleting && <RowStatus>Deleting…</RowStatus>}
+      <ProblemsButton column="List library contents" />
+      <DeleteButton
+        paths={selectedFiles}
+        deleting={deleting}
+        place="library"
+        blockedReason={organising ? 'Files can be deleted once organising is finished' : null}
+        onDelete={() => void deleteLibrarySelected()}
+      />
+      <RefreshButton
+        label="Refresh the library's files"
+        disabled={scanStatus !== 'ready' || files.length === 0}
+        onRefresh={refreshLibrary}
+      />
+    </SelectAllRow>
+  )
 
   if (scanStatus === 'idle') {
     return (
-      <EmptyState icon={ListMusic} title="Library contents">
-        Choose your library path above to list the music files in it.
-      </EmptyState>
+      <>
+        {header}
+        <EmptyState icon={ListMusic} title="Library contents">
+          Choose your library path above to list the music files in it.
+        </EmptyState>
+      </>
     )
   }
   if (scanStatus === 'scanning') {
     return (
-      <p className={styles.status} role="status">
-        Listing files…
-      </p>
+      <>
+        {header}
+        <p className={styles.status} role="status">
+          Listing files…
+        </p>
+      </>
     )
   }
   if (scanStatus === 'error') {
     return (
-      <p className={styles.error} role="alert">
-        Couldn't list the library: {scanError}
-      </p>
+      <>
+        {header}
+        <p className={styles.error} role="alert">
+          Couldn't list the library: {scanError}
+        </p>
+      </>
     )
   }
-  if (files.length === 0) {
-    return (
-      <EmptyState icon={ListMusic} title="No files found">
-        This folder and its subfolders don't contain any files.
-      </EmptyState>
-    )
-  }
-
   return (
     <>
-      <SelectAllRow paths={allPaths} selected={selectedFiles} onChange={setFilesSelected} />
-      <ul className={styles.rows} aria-label="Library files">
-        {folders.map(({ folder, files: folderFiles }) => {
-          const paths = folderFiles.map((file) => file.relativePath)
-          const selectedCount = paths.filter((path) => selectedFiles.has(path)).length
-          const allIdentified = paths.every((path) => identified.has(path))
-          return (
-            <li key={folder}>
-              <label className={`${styles.row} ${allIdentified ? styles.processed : ''}`}>
-                <RowCheckbox
-                  checked={selectedCount === paths.length}
-                  indeterminate={selectedCount > 0 && selectedCount < paths.length}
-                  onChange={(selected) => setFilesSelected(paths, selected)}
-                />
-                <Folder size={16} className={styles.rowIcon} aria-hidden />
-                <TruncatedText className={styles.rowText}>{folder}</TruncatedText>
-              </label>
-              <ul className={styles.rows}>
-                {folderFiles.map((file) => {
-                  const FileIcon = file.isMusic ? FileMusic : PlainFile
-                  return (
-                    <li key={file.relativePath}>
-                      <label
-                        className={`${styles.row} ${styles.fileRow} ${identified.has(file.relativePath) ? styles.processed : ''}`}
-                      >
-                        <RowCheckbox
-                          checked={selectedFiles.has(file.relativePath)}
-                          onChange={(selected) => setFilesSelected([file.relativePath], selected)}
-                        />
-                        <FileIcon
-                          size={16}
-                          className={`${styles.rowIcon} ${file.isMusic ? styles.musicIcon : ''}`}
-                          aria-label={file.isMusic ? 'Music file' : 'Other file'}
-                        />
-                        <TruncatedText className={styles.rowText}>{file.name}</TruncatedText>
-                      </label>
-                    </li>
-                  )
-                })}
-              </ul>
-            </li>
-          )
-        })}
-      </ul>
+      {header}
+      {files.length > 0 ? (
+        <FolderFileList
+          files={files}
+          selected={selectedFiles}
+          onChange={setFilesSelected}
+          isGreyedOut={(path) => identified.has(path)}
+          label="Library files"
+        />
+      ) : (
+        <EmptyState icon={ListMusic} title="No files found">
+          This folder and its subfolders don't contain any files.
+        </EmptyState>
+      )}
       {truncated && (
         <p className={styles.status}>Only the first {files.length.toLocaleString()} files are shown.</p>
       )}

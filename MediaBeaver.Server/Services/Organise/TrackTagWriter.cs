@@ -27,7 +27,7 @@ public static class TrackTagWriter
     /// <exception cref="CorruptFileException">The file isn't a valid audio file of its kind.</exception>
     public static void Write(string path, TrackDetails track, bool clearExisting)
     {
-        using var file = TagLib.File.Create(path);
+        using var file = Open(path);
 
         if (clearExisting) file.RemoveTags(TagTypes.AllTags);
         // Make sure the file has the tag its players read, even if it had none (or they were just removed).
@@ -47,6 +47,23 @@ public static class TrackTagWriter
         SetCompilation(file, track.Compilation);
 
         file.Save();
+    }
+
+    /// <summary>
+    /// Opens the file with TagLib#. An MP3 whose audio it can't find (behind a broken tag or junk, which players
+    /// skip) is cut down to start at its audio and opened again; that drops the tags before the audio too.
+    /// </summary>
+    private static TagLib.File Open(string path)
+    {
+        try
+        {
+            return TagLib.File.Create(path);
+        }
+        catch (CorruptFileException) when (
+            string.Equals(Path.GetExtension(path), ".mp3", StringComparison.OrdinalIgnoreCase) && Mp3Repair.TrimToFirstFrame(path))
+        {
+            return TagLib.File.Create(path);
+        }
     }
 
     /// <summary>

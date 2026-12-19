@@ -77,8 +77,9 @@
 }
 
 /*
- * Greyed out: a library file that has already been identified (it's in step 2's column). It can
- * still be ticked and identified again.
+ * Greyed out: the item is in a later step's column too, as an item is only bold in the furthest step it's in.
+ * A library file is greyed out once identified (anything in step 3 has been identified too); a track in step 2
+ * while its file is in step 3's new library. Either can still be ticked.
  */
 .processed .rowText,
 .processed .rowIcon {
@@ -86,15 +87,47 @@
 }
 
 /* The "Select all" row at the top of a list, set apart from the rows below it. */
+/*
+ * Stays in view while the columns scroll, just below the header bars, where it sits anyway (the columns' top
+ * padding). Rows scrolling up go behind it and behind the band of background above and below it, so none
+ * show in the gaps.
+ */
 .selectAll {
+  position: sticky;
+  top: var(--select-all-top, 20px);
+  z-index: 1;
   margin-bottom: 4px;
+  background: var(--content-bg);
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 4px 0 var(--content-bg);
 }
 
-/* Takes the row's free width, so clicking anywhere left of its buttons ticks the box. */
+.selectAll::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--select-all-top, 20px);
+  background: var(--content-bg);
+}
+
+/* Narrow screens: the columns stack and the page scrolls as a whole, so it scrolls with them. */
+@media (max-width: 768px) {
+  .selectAll {
+    position: static;
+  }
+
+  .selectAll::before {
+    display: none;
+  }
+}
+
+/* Takes the row's free width, so clicking anywhere left of its buttons ticks the box. Never squeezed:
+   a progress message beside it gives way instead. */
 .selectAllLabel {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -112,7 +145,19 @@
   border-radius: 6px;
 }
 
+/* An empty list's "Select all": nothing to tick, so it doesn't look clickable. */
+.selectAllEmpty {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.selectAll:has(.rowCheckbox:disabled),
+.selectAllEmpty .rowCheckbox {
+  cursor: default;
+}
+
 .selectAllText {
+  white-space: nowrap;
   font-size: 13px;
   color: var(--text-muted);
 }
@@ -170,6 +215,113 @@
 
 @media (prefers-reduced-motion: reduce) {
   .spin {
+    animation: none;
+  }
+}
+
+/*
+ * A progress message in the "Select all" row, just left of its buttons. It clips its text while that
+ * slides in from the right, so it seems to come out of the button. Gives way (with "…") when the column is narrow.
+ */
+.rowStatus {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.rowStatusText {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+  animation: slide-in-from-right 0.3s ease-out;
+}
+
+@keyframes slide-in-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* A toggle button in the "Select all" row while it's on: accent, and lightly filled, until it's turned off. */
+.selectAll .rowButton[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* A button that deletes things turns red, not accent, on hover. */
+.selectAll .dangerButton:not(:disabled):hover {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+/* Draws the eye: there are problems to look at. */
+.selectAll .warningButton {
+  color: var(--error);
+}
+
+/*
+ * Placeholder rows for a folder the LLM is identifying: the same height as the rows they stand in for,
+ * with a shimmer sweeping across, until its tracks arrive.
+ */
+.skeletonBar {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-muted) 0%,
+    color-mix(in srgb, var(--surface-muted), var(--text-muted) 18%) 50%,
+    var(--surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonIcon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+/* The folder's name, shimmering, so it's clear which album is on its way. */
+.skeletonText {
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: transparent;
+  background: linear-gradient(90deg, var(--text-muted) 0%, var(--border) 50%, var(--text-muted) 100%);
+  background-size: 200% 100%;
+  background-clip: text;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowStatusText,
+  .skeletonBar,
+  .skeletonText {
     animation: none;
   }
 }

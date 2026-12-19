@@ -27,16 +27,16 @@ export function FileSystemSection() {
         onChange={(onlyShowMusicFiles) => update({ onlyShowMusicFiles })}
       />
       <CheckboxField
-        label="Copy files"
-        hint="Organising copies each file into the new library and leaves the original untouched. Uncheck to move files instead, which removes them from your library folder once they're safely in the new one."
-        checked={fileSystem.copyFiles}
-        onChange={(copyFiles) => update({ copyFiles })}
-      />
-      <CheckboxField
         label="Delete existing metadata tags"
         hint="Before writing the identified details, organising deletes every tag already in the file, including genre, comments and embedded cover art. Uncheck to keep the other tags and replace only the identified fields."
         checked={fileSystem.clearMetadataTags}
         onChange={(clearMetadataTags) => update({ clearMetadataTags })}
+      />
+      <CheckboxField
+        label="Overwrite existing files"
+        hint="When a file is already at a track's place in the new library, organising replaces it with the newly tagged file. Uncheck to leave the existing file and report the track instead."
+        checked={fileSystem.overwriteFiles}
+        onChange={(overwriteFiles) => update({ overwriteFiles })}
       />
       <TextField
         label="Single disc file structure"

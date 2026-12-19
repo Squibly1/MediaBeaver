@@ -77,6 +77,15 @@
   border-color: color-mix(in srgb, var(--border), var(--text-muted) 35%);
 }
 
+/* Shows a value that's set somewhere else: looks like any other box (not greyed), but doesn't react to the mouse. */
+.control:disabled {
+  color: var(--text-strong);
+  background: var(--surface);
+  border-color: var(--border);
+  opacity: 1;
+  cursor: default;
+}
+
 .control:focus-visible {
   outline: none;
   border-color: var(--accent);

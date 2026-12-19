@@ -107,11 +107,14 @@ public sealed record FileSystemSettings
             .Select(e => e.StartsWith('.') ? e : "." + e)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>True to copy files into the new library and leave the originals; false to move them.</summary>
-    public bool CopyFiles { get; init; } = true;
-
     /// <summary>True to remove the files' existing metadata tags (title, artist, album, ...) when they're organised into the new library.</summary>
     public bool ClearMetadataTags { get; init; } = true;
+
+    /// <summary>
+    /// True to replace a file already at a track's place in the new library; false to leave it and report the track
+    /// as failed. The default for the Organise page's overwrite button, which can change it for a run.
+    /// </summary>
+    public bool OverwriteFiles { get; init; } = true;
 
     /// <summary>
     /// "Single disc file structure": the folder and file name pattern for tracks on a single-disc album.

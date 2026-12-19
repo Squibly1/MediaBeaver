@@ -1,5 +1,6 @@
 import { apiRequest } from '../../lib/apiClient'
 import type { IdentifiedTrack } from './identifyApi'
+import type { DeletedFile } from './organiseApi'
 
 // Mirrors MediaBeaver.Server/Services/Library/LibraryScanner.cs and Controllers/LibraryController.cs.
 
@@ -27,3 +28,13 @@ export interface LibraryListing {
 /** Lists every file in a library folder and its subfolders. */
 export const fetchLibraryFiles = (path: string, signal?: AbortSignal) =>
   apiRequest<LibraryListing>(`/api/library/files?path=${encodeURIComponent(path)}`, { signal })
+
+/**
+ * Deletes files from the library, and any folders that leaves empty. What the LLM identified for them stays
+ * remembered, so if they come back they needn't be sent again.
+ */
+export const deleteLibraryFiles = (libraryPath: string, relativePaths: string[]) =>
+  apiRequest<{ files: DeletedFile[] }>('/api/library/delete', {
+    method: 'POST',
+    body: JSON.stringify({ libraryPath, relativePaths }),
+  })

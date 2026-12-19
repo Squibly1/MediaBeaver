@@ -38,6 +38,15 @@
   background: var(--nav-hover);
 }
 
+.danger {
+  color: var(--bg);
+  background: var(--error);
+}
+
+.danger:not(:disabled):hover {
+  opacity: 0.88;
+}
+
 .link {
   padding: 0;
   color: var(--accent);

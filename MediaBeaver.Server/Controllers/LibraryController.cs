@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using MediaBeaver.Server.Services.Identify;
 using MediaBeaver.Server.Services.Library;
 using MediaBeaver.Server.Services.Settings;
@@ -16,6 +17,34 @@ public class LibraryController(ISettingsStore settingsStore, IdentifiedTrackStor
     /// <param name="Identified">What the LLM identified before for any of the files, so they needn't be sent again.</param>
     public sealed record LibraryContents(
         string Path, IReadOnlyList<LibraryFile> Files, bool Truncated, IReadOnlyList<IdentifiedTrack> Identified);
+
+    /// <param name="LibraryPath">The library folder, e.g. D:\Music.</param>
+    /// <param name="RelativePaths">The ticked files, as paths from the library folder.</param>
+    public sealed record DeleteRequest([Required] string LibraryPath, [Required] IReadOnlyList<string> RelativePaths);
+
+    /// <param name="Files">One entry per file, saying whether it was deleted.</param>
+    public sealed record DeleteResult(IReadOnlyList<DeletedFile> Files);
+
+    /// <summary>
+    /// POST api/library/delete: deletes the files from the library, and any folders that leaves empty. What the
+    /// LLM identified for them stays remembered, so if they come back they needn't be sent again.
+    /// One file failing doesn't stop the others.
+    /// </summary>
+    [HttpPost("delete")]
+    [ProducesResponseType<DeleteResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Delete(DeleteRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(new DeleteResult(await FolderFileDeleter.DeleteAsync(
+                request.LibraryPath, "Choose a library folder first.", request.RelativePaths, cancellationToken)));
+        }
+        catch (ArgumentException ex)
+        {
+            return Problem(title: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
 
     /// <summary>
     /// GET api/library/files?path=D:\Music: the files in the folder and its subfolders, as relative paths.

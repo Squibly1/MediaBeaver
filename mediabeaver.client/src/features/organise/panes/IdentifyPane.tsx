@@ -1,25 +1,26 @@
-import { useEffect, useMemo } from 'react'
-import { Disc3, DiscAlbum, Eraser, LoaderCircle, Music, Search, Sparkles, type LucideIcon } from 'lucide-react'
-import { SelectField } from '../../../components/form/SelectField'
+import { useEffect, useMemo, useState } from 'react'
+import { Disc3, DiscAlbum, LoaderCircle, Music, RefreshCw, Search, Sparkles, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { TextField } from '../../../components/form/TextField'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { IconButton } from '../../../components/ui/IconButton'
 import { StepHeading } from '../../../components/ui/StepHeading'
 import { TruncatedText } from '../../../components/ui/TruncatedText'
 import { modelOptions } from '../../settings/settingsOptions'
 import { useSettingsStore } from '../../settings/settingsStore'
 import type { IdentifiedTrack } from '../identifyApi'
+import type { LibraryFile } from '../libraryApi'
 import { useOrganiseStore } from '../organiseStore'
-import { ControlRow, EmptyState, RowCheckbox, SelectAllRow } from './paneParts'
+import { ControlRow, EmptyState, ProblemsButton, RowCheckbox, RowStatus, SelectAllRow } from './paneParts'
 import identifyStyles from './IdentifyPane.module.css'
 import styles from './panes.module.css'
 
 /* Step 2: send the ticked files to the LLM, then tick the identified tracks to organise. */
 
-/** The model starts as the one chosen in Settings, until it's changed here. */
+/** Shows the model chosen in Settings, greyed out: it can only be changed there. */
 export function IdentifyHeader() {
-  const model = useOrganiseStore((s) => s.model)
-  const setModel = useOrganiseStore((s) => s.setModel)
   const loadSettings = useSettingsStore((s) => s.load)
   const settingsModel = useSettingsStore((s) => s.saved?.connection.model)
+  const settingsFailed = useSettingsStore((s) => s.loadStatus === 'error')
   const selectedCount = useOrganiseStore((s) => s.selectedFiles.size)
   const identifying = useOrganiseStore((s) => s.identifyStatus === 'identifying')
   const identifySelected = useOrganiseStore((s) => s.identifySelected)
@@ -38,12 +39,13 @@ export function IdentifyHeader() {
     <>
       <StepHeading step={2} title="Identify files" />
       <ControlRow>
-        <SelectField
+        <TextField
           label="Model"
           hideLabel
-          value={model ?? settingsModel ?? modelOptions[0].value}
-          options={modelOptions}
-          onChange={setModel}
+          value={settingsFailed ? "Couldn't load the model from Settings" : modelName(settingsModel)}
+          onChange={() => {}}
+          disabled
+          title="The model that identifies files. Change it in Settings."
         />
         <IconButton
           label={buttonLabel}
@@ -61,6 +63,10 @@ export function IdentifyHeader() {
     </>
   )
 }
+
+/** A model's name for showing (e.g. "Claude Haiku 5.5"), from its ID; the ID itself if it isn't one of the options. */
+const modelName = (model: string | undefined) =>
+  model === undefined ? 'Loading…' : (modelOptions.find((option) => option.value === model)?.label.split(' · ')[0] ?? model)
 
 interface AlbumGroup {
   key: string
@@ -140,7 +146,8 @@ const confidenceColour = (confidence: number) => `hsl(${Math.round(confidence * 
 /**
  * Step 2's results: an album row for each band, album and year, with its tracks indented below.
  * A multi-disc album has a row for each disc between the album and its tracks.
- * Tracks are greyed out once organised, as they've moved on to step 3; they can still be ticked.
+ * Tracks are greyed out while their file is in step 3's new library list, as an item is only bold in the
+ * furthest step it's in; they can still be ticked.
  */
 export function IdentifyResults() {
   const status = useOrganiseStore((s) => s.identifyStatus)
@@ -148,33 +155,55 @@ export function IdentifyResults() {
   const tracks = useOrganiseStore((s) => s.identifiedTracks)
   const unidentified = useOrganiseStore((s) => s.unidentifiedFiles)
   const errors = useOrganiseStore((s) => s.identifyErrors)
-  const forgetError = useOrganiseStore((s) => s.forgetError)
   const selectedTracks = useOrganiseStore((s) => s.selectedTracks)
   const setTracksSelected = useOrganiseStore((s) => s.setTracksSelected)
   const albums = useMemo(() => groupByAlbum(tracks), [tracks])
   const allPaths = useMemo(() => tracks.map((track) => track.relativePath), [tracks])
+  const planIdentifiedTracks = useOrganiseStore((s) => s.planIdentifiedTracks)
+
+  // Work out where the tracks go in the new library whenever they change (and when the page opens, as the file
+  // structure settings may have changed), shortly after, so a burst of results makes one request.
+  useEffect(() => {
+    const timer = window.setTimeout(() => void planIdentifiedTracks(), 250)
+    return () => window.clearTimeout(timer)
+  }, [tracks, planIdentifiedTracks])
+
+  // The "Select all" row is always there; with no tracks, its checkbox and the forget button are disabled.
+  const header = (
+    <SelectAllRow
+      paths={allPaths}
+      selected={selectedTracks}
+      onChange={setTracksSelected}
+      itemName={status === 'done' ? 'track' : undefined}
+    >
+      {status === 'identifying' ? (
+        <RowStatus>
+          Identifying… {progress.done} of {progress.total} {progress.total === 1 ? 'folder' : 'folders'} done
+        </RowStatus>
+      ) : null}
+      <ProblemsButton column="Identify files" />
+      <ForgetButton />
+      <ReidentifyButton />
+    </SelectAllRow>
+  )
 
   if (status === 'idle') {
     return (
-      <EmptyState icon={Sparkles} title="Media info">
-        Tick files in step 1, then press the search button to identify them. The band, album and title
-        of each will appear here.
-      </EmptyState>
+      <>
+        {header}
+        <EmptyState icon={Sparkles} title="Media info">
+          Tick files in step 1, then press the search button to identify them. The band, album and title
+          of each will appear here.
+        </EmptyState>
+      </>
     )
   }
 
   return (
     <>
-      {status === 'identifying' && (
-        <p className={styles.status} role="status">
-          Identifying… {progress.done} of {progress.total} {progress.total === 1 ? 'folder' : 'folders'} done
-        </p>
-      )}
-      {albums.length > 0 && (
+      {header}
+      {(albums.length > 0 || status === 'identifying') && (
         <>
-          <SelectAllRow paths={allPaths} selected={selectedTracks} onChange={setTracksSelected}>
-            <ForgetButton />
-          </SelectAllRow>
           <ul className={styles.rows} aria-label="Identified tracks">
             {albums.map((album) => (
               <li key={album.key}>
@@ -198,70 +227,206 @@ export function IdentifyResults() {
               </li>
             ))}
           </ul>
+          <FolderSkeletons />
         </>
       )}
-      {forgetError && (
-        <p className={styles.error} role="alert">
-          Couldn't forget the tracks: {forgetError}
-        </p>
-      )}
-      {errors.map((error) => (
-        <p key={error.folder} className={styles.error} role="alert">
-          Couldn't identify {error.folder}: {error.message}
-        </p>
-      ))}
-      {unidentified.length > 0 && (
+      {status === 'done' && albums.length === 0 && (
         <p className={styles.status}>
-          {unidentified.length} {unidentified.length === 1 ? 'file was' : 'files were'} left out of the
-          LLM's reply. Try identifying {unidentified.length === 1 ? 'it' : 'them'} again.
+          {errors.length > 0 || unidentified.length > 0
+            ? 'Nothing was identified. Press the warning button above to see why.'
+            : "The LLM didn't return any tracks."}
         </p>
       )}
-      {status === 'done' && albums.length === 0 && errors.length === 0 && unidentified.length === 0 && (
-        <p className={styles.status}>The LLM didn't return any tracks.</p>
+    </>
+  )
+}
+
+/** The most placeholder track rows shown for one folder, so a huge folder doesn't fill the column with them. */
+const MAX_SKELETON_TRACKS = 12
+
+/** Placeholder bar widths, varied like real titles, repeating. */
+const SKELETON_WIDTHS = ['62%', '48%', '71%', '55%', '40%', '66%']
+
+/**
+ * A shimmering placeholder for each folder the LLM is identifying now: an album row with the folder's
+ * name, and a row for each of its files (up to a limit), lined up with the real rows. Each is replaced
+ * by the album's tracks when they arrive.
+ */
+function FolderSkeletons() {
+  const folders = useOrganiseStore((s) => s.foldersBeingIdentified)
+  if (folders.length === 0) return null
+
+  return (
+    <ul className={styles.rows} aria-label="Folders being identified" aria-busy>
+      {folders.map(({ folder, fileCount }) => (
+        <li key={folder}>
+          <div className={styles.row}>
+            <span className={`${styles.skeletonBar} ${styles.skeletonIcon}`} />
+            <span className={`${styles.skeletonBar} ${styles.skeletonIcon}`} />
+            <span className={styles.skeletonText} title={`Identifying ${folder}`}>
+              {folder}
+            </span>
+          </div>
+          <ul className={styles.rows}>
+            {Array.from({ length: Math.min(fileCount, MAX_SKELETON_TRACKS) }, (_, i) => (
+              <li key={i} className={`${styles.row} ${styles.fileRow}`}>
+                <span className={`${styles.skeletonBar} ${styles.skeletonIcon}`} />
+                <span className={`${styles.skeletonBar} ${styles.skeletonIcon}`} />
+                <span className={styles.skeletonBar} style={{ width: SKELETON_WIDTHS[i % SKELETON_WIDTHS.length] }} />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * The delete button: forgets what the LLM identified for the ticked tracks, after asking, so the next time they're
+ * identified they're sent to the LLM again. Until then, the server remembers each track and answers without asking
+ * it. The files themselves aren't touched. Turns red on hover.
+ */
+function ForgetButton() {
+  const selected = useOrganiseStore((s) => s.selectedTracks)
+  const forgetting = useOrganiseStore((s) => s.forgetting)
+  const identifying = useOrganiseStore((s) => s.identifyStatus === 'identifying')
+  const forgetSelected = useOrganiseStore((s) => s.forgetSelected)
+  const [confirming, setConfirming] = useState(false)
+  const count = selected.size
+  const tracks = `${count} ${count === 1 ? 'track' : 'tracks'}`
+
+  const label = forgetting
+    ? 'Deleting the tracks…'
+    : identifying
+      ? 'Tracks can be deleted once identifying is finished'
+      : count === 0
+        ? 'Tick tracks to delete what the LLM identified for them'
+        : `Delete what the LLM identified for the ${count} ticked ${count === 1 ? 'track' : 'tracks'}, so it identifies ${count === 1 ? 'it' : 'them'} again next time`
+
+  return (
+    <>
+      <IconButton
+        label={label}
+        className={`${styles.rowButton} ${styles.dangerButton}`}
+        icon={
+          forgetting ? <LoaderCircle size={16} className={styles.spin} aria-hidden /> : <Trash2 size={16} aria-hidden />
+        }
+        disabled={forgetting || identifying || count === 0}
+        onClick={() => setConfirming(true)}
+      />
+      {confirming && (
+        <ConfirmDialog
+          title={`Forget ${tracks}?`}
+          items={[...selected].sort()}
+          confirmLabel={`Forget ${tracks}`}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false)
+            void forgetSelected()
+          }}
+        >
+          What the LLM identified for {count === 1 ? 'this track' : `these ${tracks}`} is forgotten, and{' '}
+          {count === 1 ? 'it leaves' : 'they leave'} this column. The next time {count === 1 ? "it's" : "they're"}{' '}
+          identified, {count === 1 ? "it's" : "they're"} sent to the LLM again. The files themselves aren't touched.
+        </ConfirmDialog>
       )}
     </>
   )
 }
 
 /**
- * Forgets what the LLM identified for the ticked tracks, so the next time they're identified they're
- * sent to the LLM again. Until then, the server remembers each track and answers without asking it.
+ * Sends the ticked tracks' files to the LLM again, replacing what it identified for them (here and in what the
+ * server remembers). Its icon spins while it works.
  */
-function ForgetButton() {
+function ReidentifyButton() {
   const count = useOrganiseStore((s) => s.selectedTracks.size)
   const forgetting = useOrganiseStore((s) => s.forgetting)
   const identifying = useOrganiseStore((s) => s.identifyStatus === 'identifying')
-  const forgetSelected = useOrganiseStore((s) => s.forgetSelected)
+  const refreshSelected = useOrganiseStore((s) => s.refreshSelected)
+  const [refreshing, setRefreshing] = useState(false)
 
-  const label = forgetting
-    ? 'Forgetting the tracks…'
-    : identifying
-      ? 'Tracks can be forgotten once identifying is finished'
+  const refresh = async () => {
+    setRefreshing(true)
+    try {
+      await refreshSelected()
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const label = refreshing
+    ? 'Identifying the tracks again…'
+    : identifying || forgetting
+      ? 'Tracks can be identified again once this is finished'
       : count === 0
-        ? 'Tick tracks to forget what the LLM identified for them'
-        : `Forget the ${count} ticked ${count === 1 ? 'track' : 'tracks'}, so the LLM identifies ${count === 1 ? 'it' : 'them'} again next time`
+        ? 'Tick tracks to have the LLM identify them again'
+        : `Have the LLM identify the ${count} ticked ${count === 1 ? 'track' : 'tracks'} again, replacing ${count === 1 ? 'its' : 'their'} details`
 
   return (
     <IconButton
       label={label}
       className={styles.rowButton}
-      icon={
-        forgetting ? <LoaderCircle size={16} className={styles.spin} aria-hidden /> : <Eraser size={16} aria-hidden />
-      }
-      disabled={forgetting || identifying || count === 0}
-      onClick={() => void forgetSelected()}
+      icon={<RefreshCw size={16} className={refreshing ? styles.spin : undefined} aria-hidden />}
+      disabled={refreshing || identifying || forgetting || count === 0}
+      onClick={() => void refresh()}
     />
   )
 }
 
-/** The identified tracks already organised in step 3, by relative path. */
-function useOrganisedPaths() {
-  const organisedFiles = useOrganiseStore((s) => s.organisedFiles)
-  return useMemo(() => new Set(organisedFiles.map((file) => file.relativePath)), [organisedFiles])
+/** The last result of inNewLibrary, shared by every row, so it's worked out once per change rather than per row. */
+let inNewLibraryCache: {
+  planned: ReadonlyMap<string, string>
+  files: readonly LibraryFile[]
+  paths: ReadonlySet<string>
+} | null = null
+
+/** The tracks (by library path) whose file is in step 3's new library list: where organising would put it. */
+function inNewLibrary(planned: ReadonlyMap<string, string>, files: readonly LibraryFile[]) {
+  if (inNewLibraryCache?.planned === planned && inNewLibraryCache.files === files) return inNewLibraryCache.paths
+  const listed = new Set(files.map((file) => file.relativePath.toLowerCase()))
+  const paths = new Set([...planned].filter(([, newPath]) => listed.has(newPath)).map(([path]) => path))
+  inNewLibraryCache = { planned, files, paths }
+  return paths
 }
 
 /**
- * An album or disc row, whose checkbox ticks all its tracks. Greyed out once every track is organised.
+ * The identified tracks that are in step 3's column, by relative path: they're greyed out here, as an item is
+ * only bold in the furthest step it's in. Follows the new library list, so a file deleted there (in the app or
+ * outside it) makes its track bold here again, and a file organised in an earlier visit greys its track out.
+ */
+function useOrganisedPaths() {
+  const planned = useOrganiseStore((s) => s.plannedPaths)
+  const files = useOrganiseStore((s) => s.newLibraryFiles)
+  return inNewLibrary(planned, files)
+}
+
+let clashCache: { planned: ReadonlyMap<string, string>; clashes: ReadonlyMap<string, readonly string[]> } | null = null
+
+/**
+ * The tracks (by library path) that would go to the same place in the new library as another identified track,
+ * each with the others' paths. Only one of them can be organised there; the others are left out.
+ */
+function useClashes() {
+  return clashesIn(useOrganiseStore((s) => s.plannedPaths))
+}
+
+/** Works out useClashes' answer, once per change to the planned places rather than per row. */
+function clashesIn(planned: ReadonlyMap<string, string>) {
+  if (clashCache?.planned === planned) return clashCache.clashes
+  const byPlace = new Map<string, string[]>()
+  for (const [path, newPath] of planned) byPlace.set(newPath, [...(byPlace.get(newPath) ?? []), path])
+  const clashes = new Map<string, readonly string[]>()
+  for (const paths of byPlace.values()) {
+    if (paths.length < 2) continue
+    for (const path of paths) clashes.set(path, paths.filter((other) => other !== path))
+  }
+  clashCache = { planned, clashes }
+  return clashes
+}
+
+/**
+ * An album or disc row, whose checkbox ticks all its tracks. Greyed out once every track is in the new library.
  * @param nested True for a disc row, indented under its album.
  */
 function GroupRow({
@@ -296,12 +461,13 @@ function GroupRow({
 }
 
 /**
- * A row for each track: number, title and confidence. Greyed out once organised.
+ * A row for each track: number, title and confidence. Greyed out while it's in the new library.
  * @param nested True for tracks under a disc row, indented one step further.
  */
 function TrackRows({ tracks, nested = false }: { tracks: readonly IdentifiedTrack[]; nested?: boolean }) {
   const selectedTracks = useOrganiseStore((s) => s.selectedTracks)
   const setTracksSelected = useOrganiseStore((s) => s.setTracksSelected)
+  const clashes = useClashes()
   const organised = useOrganisedPaths()
   const indent = nested ? identifyStyles.discTrackRow : styles.fileRow
 
@@ -318,6 +484,7 @@ function TrackRows({ tracks, nested = false }: { tracks: readonly IdentifiedTrac
             <TruncatedText className={styles.rowText}>
               {`${trackNumberOf(track.trackNumber)} ${track.title}`}
             </TruncatedText>
+            {clashes.has(track.relativePath) && <ClashFlag others={clashes.get(track.relativePath)!} />}
             <span
               className={identifyStyles.confidence}
               style={{ color: confidenceColour(track.confidence) }}
@@ -329,5 +496,20 @@ function TrackRows({ tracks, nested = false }: { tracks: readonly IdentifiedTrac
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * A warning on a track that would go to the same place in the new library as another track. Organising them
+ * together keeps the first and leaves the others out, so one doesn't replace another.
+ */
+function ClashFlag({ others }: { others: readonly string[] }) {
+  const label =
+    `Goes to the same place in the new library as ${others.join(', ')}. ` +
+    'Organised together, only the first is kept and the others are left out. Identify one of them again to tell them apart.'
+  return (
+    <span className={identifyStyles.clash} title={label} aria-label={label} role="img">
+      <TriangleAlert size={14} aria-hidden />
+    </span>
   )
 }

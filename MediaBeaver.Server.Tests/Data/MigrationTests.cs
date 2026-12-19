@@ -73,9 +73,9 @@ public sealed class MigrationTests : IDisposable
         Assert.Equal("Band", row.FileSystem.NewLibraryStructure);
         // Settings added since get their defaults, not blanks
         Assert.Equal(FileSystemSettings.DefaultMusicFileExtensions, row.FileSystem.MusicFileExtensions);
-        Assert.True(row.FileSystem.CopyFiles);
         Assert.True(row.FileSystem.OnlyShowMusicFiles);
         Assert.True(row.FileSystem.ClearMetadataTags);
+        Assert.True(row.FileSystem.OverwriteFiles);
         Assert.Equal(FileSystemSettings.DefaultMultiDiscLibraryStructure, row.FileSystem.MultiDiscLibraryStructure);
     }
 

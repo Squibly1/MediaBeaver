@@ -2,11 +2,16 @@
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100svh - 64px);
   padding: 0;
+  overflow: hidden; /* the panel inside scrolls its body, so the dialog itself never needs to */
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+.small {
+  width: min(440px, calc(100vw - 32px));
 }
 
 .dialog::backdrop {

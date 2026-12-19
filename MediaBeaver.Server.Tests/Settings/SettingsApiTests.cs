@@ -41,7 +41,7 @@ public sealed class SettingsApiTests : IDisposable
     {
         connection = new { model = "claude-haiku-5-5", effort, maxRetries },
         prompt = new { systemPrompt = "You are a librarian.", userPrompt = "Identify these files." },
-        fileSystem = new { musicFileExtensions = ".mp3, .flac", copyFiles = true, newLibraryStructure = "{Band}\\{Title}" },
+        fileSystem = new { musicFileExtensions = ".mp3, .flac", newLibraryStructure = "{Band}\\{Title}" },
     };
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class SettingsApiTests : IDisposable
         {
             connection = new { model = "claude-haiku-5-5", effort = "Medium", maxRetries = 2 },
             prompt = new { systemPrompt = "", userPrompt = "File paths: {FilePaths}" },
-            fileSystem = new { musicFileExtensions = "", copyFiles = true, newLibraryStructure = "" },
+            fileSystem = new { musicFileExtensions = "", newLibraryStructure = "" },
         };
 
         var response = await client.PutAsJsonAsync("/api/settings", new { settings }, Ct);

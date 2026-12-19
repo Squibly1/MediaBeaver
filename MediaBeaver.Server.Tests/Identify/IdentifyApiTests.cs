@@ -47,14 +47,14 @@ public sealed class IdentifyApiTests : IDisposable
         {
             connection = new { model = "claude-haiku-5-5", effort = "High", maxRetries = 3 },
             prompt = new { systemPrompt = "You identify music.", userPrompt = "Identify these: {FilePaths}" },
-            fileSystem = new { musicFileExtensions = ".mp3", onlyShowMusicFiles = true, copyFiles = true, newLibraryStructure = "{Band}" },
+            fileSystem = new { musicFileExtensions = ".mp3", onlyShowMusicFiles = true, newLibraryStructure = "{Band}" },
         };
         (await client.PutAsJsonAsync("/api/settings", new { settings, apiKey }, Ct)).EnsureSuccessStatusCode();
         return client;
     }
 
-    private Task<HttpResponseMessage> IdentifyAsync(HttpClient client, string[] relativePaths, string? model = null) =>
-        client.PostAsJsonAsync("/api/identify", new { libraryPath = _library, relativePaths, model }, Ct);
+    private Task<HttpResponseMessage> IdentifyAsync(HttpClient client, string[] relativePaths) =>
+        client.PostAsJsonAsync("/api/identify", new { libraryPath = _library, relativePaths }, Ct);
 
     private string TrackJson(string relativePath, string title, string number, double confidence) =>
         JsonSerializer.Serialize(new Dictionary<string, object>
@@ -80,7 +80,7 @@ public sealed class IdentifyApiTests : IDisposable
         var client = await CreateClientWithSettingsAsync();
         _llm.Reply = $$"""{ "tracks": [ {{TrackJson(Album("01 Hells Bells.mp3"), "Hells Bells", "1", 0.95)}} ] }""";
 
-        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")], "claude-sonnet-5-5");
+        var response = await IdentifyAsync(client, [Album("01 Hells Bells.mp3"), Album("02 Shoot to Thrill.mp3")]);
 
         response.EnsureSuccessStatusCode();
         var sent = Assert.Single(_llm.Requests);
@@ -88,7 +88,7 @@ public sealed class IdentifyApiTests : IDisposable
         var expectedPrompt = "Identify these: \n" + Album("01 Hells Bells.mp3") + "\n" + Album("02 Shoot to Thrill.mp3");
         Assert.Equal(expectedPrompt, Assert.Single(sent.Messages).Content);
         Assert.DoesNotContain(_library, sent.Messages[0].Content); // only paths from the library folder are sent
-        Assert.Equal("claude-sonnet-5-5", sent.Model);
+        Assert.Equal("claude-haiku-5-5", sent.Model);
         Assert.Equal(LlmReasoningEffort.High, sent.ReasoningEffort);
         Assert.Equal(new LlmConnection("sk-test", 3), sent.Connection);
         Assert.NotNull(sent.ResponseJsonSchema);
@@ -112,11 +112,13 @@ public sealed class IdentifyApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Identify_WithoutAModel_UsesTheModelFromSettings()
+    public async Task Identify_AlwaysUsesTheModelFromSettings_EvenIfTheRequestNamesAnother()
     {
         var client = await CreateClientWithSettingsAsync();
 
-        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+        // The model can only be chosen in Settings, so one named in the request is ignored
+        var request = new { libraryPath = _library, relativePaths = new[] { Album("01 Hells Bells.mp3") }, model = "claude-opus-5-5" };
+        (await client.PostAsJsonAsync("/api/identify", request, Ct)).EnsureSuccessStatusCode();
 
         Assert.Equal("claude-haiku-5-5", Assert.Single(_llm.Requests).Model);
     }
@@ -197,6 +199,27 @@ public sealed class IdentifyApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Identify_WithRefresh_AsksTheLlmAgain_AndRemembersTheNewAnswer()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells (Remastered)"));
+        var refreshed = await client.PostAsJsonAsync(
+            "/api/identify", new { libraryPath = _library, relativePaths = new[] { Album("01 Hells Bells.mp3") }, refresh = true }, Ct);
+
+        refreshed.EnsureSuccessStatusCode();
+        Assert.Equal(2, _llm.Requests.Count);
+        Assert.Equal(["Hells Bells (Remastered)"], Titles(await refreshed.Content.ReadFromJsonAsync<JsonElement>(Ct)));
+
+        // Without refresh, the new answer is what's remembered
+        var again = await IdentifyAsync(client, [Album("01 Hells Bells.mp3")]);
+        Assert.Equal(2, _llm.Requests.Count);
+        Assert.Equal(["Hells Bells (Remastered)"], Titles(await again.Content.ReadFromJsonAsync<JsonElement>(Ct)));
+    }
+
+    [Fact]
     public async Task Identify_SomeFilesIdentifiedBefore_SendsOnlyTheOthers()
     {
         var client = await CreateClientWithSettingsAsync();
@@ -274,6 +297,45 @@ public sealed class IdentifyApiTests : IDisposable
         var track = Assert.Single(json.GetProperty("identified").EnumerateArray());
         Assert.Equal(Album("01 Hells Bells.mp3"), track.GetProperty("relativePath").GetString());
         Assert.Equal("Hells Bells", track.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task LibraryDelete_DeletesTheFilesAndEmptiedFolders_ButKeepsWhatTheLlmIdentified()
+    {
+        var client = await CreateClientWithSettingsAsync();
+        var file = Path.Combine(_library, Album("01 Hells Bells.mp3"));
+        var other = Path.Combine(_library, "Abba", "Waterloo.mp3");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        await File.WriteAllBytesAsync(file, [], Ct);
+        await File.WriteAllBytesAsync(other, [], Ct);
+        _llm.Reply = Reply((Album("01 Hells Bells.mp3"), "Hells Bells"));
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+
+        var response = await client.PostAsJsonAsync("/api/library/delete",
+            new { libraryPath = _library, relativePaths = new[] { Album("01 Hells Bells.mp3") } }, Ct);
+
+        response.EnsureSuccessStatusCode();
+        var result = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("files").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("error").ValueKind);
+        Assert.False(File.Exists(file));
+        Assert.False(Directory.Exists(Path.Combine(_library, "ACDC")), "the emptied artist and album folders should go");
+        Assert.True(File.Exists(other));
+        // Still remembered: identifying it again doesn't ask the LLM
+        (await IdentifyAsync(client, [Album("01 Hells Bells.mp3")])).EnsureSuccessStatusCode();
+        Assert.Single(_llm.Requests);
+    }
+
+    [Fact]
+    public async Task LibraryDelete_APathOutsideTheLibrary_Returns400()
+    {
+        var client = await CreateClientWithSettingsAsync();
+
+        var response = await client.PostAsJsonAsync("/api/library/delete",
+            new { libraryPath = _library, relativePaths = new[] { Path.Combine("..", "test.db") } }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(File.Exists(Path.Combine(_database.Folder, "test.db")));
     }
 
     [Fact]

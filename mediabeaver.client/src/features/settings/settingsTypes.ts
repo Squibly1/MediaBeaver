@@ -18,9 +18,9 @@ export interface FileSystemSettings {
   musicFileExtensions: string
   /** True to list only music files on the Organise page; false to list every file. */
   onlyShowMusicFiles: boolean
-  /** True to copy files into the new library and leave the originals; false to move them. */
-  copyFiles: boolean
   clearMetadataTags: boolean
+  /** True to replace files already in the new library when organising. */
+  overwriteFiles: boolean
   /** "Single disc file structure": the pattern for tracks on a single-disc album. */
   newLibraryStructure: string
   /** "Multi disc file structure": the pattern for tracks on an album with more than one disc. */
